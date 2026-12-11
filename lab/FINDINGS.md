@@ -182,3 +182,66 @@ fill, 3 px magenta despill, a 16x8 `hair_front` placeholder, layout overrides fo
 
 Not verified: wide-open mouth frames, blink and laugh expression frames, audio sync by ear (only decoded), any frame
 other than the four sampled.
+
+## Round 5: fox parts sheet v2 (`assets/image_fa0f2925.jpg`, converted to PNG)
+
+Branch `feat/lab-fox-parts-sheet-v2`, based on `feat/lab-fox-parts-sheet` (round 4, open PR #2) plus the new asset
+brought from origin/main. It is stacked on PR #2 and should merge after it.
+
+PNG origin: the sheet was converted from the JPEG before any use. `chars/fox-parts-v2/convert-sheet.mjs` (sharp,
+`removeAlpha`, PNG level 9) wrote `chars/fox-parts-v2/sheet.png`, 1024x1024. The raw pixel buffers of the PNG and
+the decoded JPEG are equal (see `convert-output.txt`). The cut uses the PNG only. `assets/` is unmodified.
+
+What ran (all in `chars/fox-parts-v2/`, run from the installed lab): `cut-parts.mjs` (copy of the round 4 script with
+new search boxes) cut nine parts: `face`, `hair_front` (the forehead tuft), `eyewhite`, `iris`, `brow`, `nose`,
+`mouth_keyed`, `mouth_interior`, `body`. The closed-mouth drawing at about x395-630 y615-680 is a style reference and
+was not cut. Then `compose_layers_from_parts`, `measure_layers`, `auto_rig_from_layers`, `validate_iki`,
+`render_poses`, and `spikes/iki/render-fox-parts-v2.mjs` (copy of the round 4 script, model `fox-parts-v2.iki`)
+rendered `clips/fox-parts-v2-iki.mp4`: 6.6 s, 1280x720, 30 fps, H.264 + AAC, same `kit-line.wav` and cues as round 4.
+`ffmpeg -f null -` decodes it without errors.
+
+Round 4 manual fixes, tried without them first:
+- Needed: layout overrides, but different ones. With no `layout`, `compose_layers_from_parts` sized `hair_front` to
+  660x500 and drew it over the whole face like a wig (`preview-nolayout.png`, `compose-output-nolayout.txt`), and
+  placed the body top at y 796 with a gap under the head. Final `compose-args.json` sets `body` to cx 550, cy 765,
+  w 620 and `hair_front` to cx 550, cy 345, w 130. No `mouth_inner` override was needed (round 4 used w 100).
+- Needed: one new exclusion in `cut-parts.mjs`. The body search box overlapped the bottom of the mouth interior
+  (a tongue fragment at the box's top left), so a 140x33 px rectangle is cleared from the body cut.
+- Not needed: the hair_front placeholder (the real tuft is used), hook-flick trimming, interior outline erosion and
+  bounding box fill, the 3 px despill limit was kept as is (the interior is still cut without despill). The two mouth
+  fixes are still in the script, off by default (`FIX_FLICKS=1`, `FIX_INTERIOR=1`), and were not run.
+
+Tool lines (full text in the `*-output.txt` files):
+- `compose_layers_from_parts`: wrote 19 layers; lip line `lips: opening 73 px wide, 32 px tall at its centre under a 3 px line`.
+- `measure_layers`: one warning only, `hair_back: missing` (see `measure-output.txt` for the full line). The round 4
+  warning that `mouth_inner` was 14% transparent did not appear.
+- `auto_rig_from_layers`: `FOLDS: none over 757 poses`; `PHYSICS ok hairSway`; `PHYSICS ok hairTilt`.
+- `validate_iki`: `OK`.
+- `render_poses`: 25 PNGs written, same FOLDS and PHYSICS lines.
+
+Defects compared with round 4 (frames viewed: the clip at 0.2, 1, 2, 3, 4 and 5 s, the 5 s frame at full size, and
+`poses-sheet.png`):
+- Gone or not visible: stray hook lines at the cheeks and ears, dark orange eye-socket patches under the brows,
+  the chin/chest orange wedge at 5 s, the sideways iris (irises are centred in the whites at rest and at 5 s), the
+  pale sliver on the far eye (not seen at 5 s). The head is larger relative to the body.
+- Better: the nose shows its short vertical line below it in the open-mouth crops, and the open mouth has a visible
+  lower lip patch and a cleaner interior.
+- Still present: the cheek sides look cut straight on the head at 5 s (vertical edges at the left and right of the
+  head near the ears). The closed mouth is still a thin line. On the 5 s turn a small orange step shows at the
+  left of the neck below the chin.
+- New: the sheet's body ends at the bottom edge of the sheet, so the composed body ends in a flat edge about 170 px
+  above the bottom of the canvas. It is visible in the clip frames at 0.2 to 3 s while the camera is wide. The nose
+  is small (20x21 px) because the composer sizes it by its dense core. The forehead tuft sits on top of the head
+  with a flat top edge above the head outline.
+
+Parts to regenerate in Gemini:
+- `body`: draw it extending past the bottom of the sheet area as a full torso (or add a flat-free lower edge), so the
+  canvas bottom is covered; neck top flat and a little higher behind the chin.
+- `face`: sides of the cheeks with the full fur outline (no straight cut at the cheek sides).
+- `mouth_keyed`: a closed lip line with more weight; the philtrum drawn as part of the nose or mouth.
+- `hair_front`: round top edge that follows the head curve, so it does not sit above the outline.
+- `hair_back`: add one, the only remaining measure warning.
+
+Not verified: the clip's wide-open mouth frames individually, blink, laugh and smile expression frames in the clip,
+audio sync by ear (only decoded), any clip frame other than the six listed, the turn poses `turn-m30` and `turn-p30`
+at full size (only seen in the small contact sheet), whether `FIX_FLICKS` and `FIX_INTERIOR` still help on this sheet.

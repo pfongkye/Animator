@@ -1,0 +1,29 @@
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/rest.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/turn-m30.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/turn-p30.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/turn-15.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/nod-15.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/blink.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/blink-half.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/gaze.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/combined.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/stress.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-0-form-m1.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-0-form-0.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-0-form-p1.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-0.3-form-m1.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-0.3-form-0.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-0.3-form-p1.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-0.6-form-m1.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-0.6-form-0.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-0.6-form-p1.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-1-form-m1.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-1-form-0.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-open-1-form-p1.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-laugh.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-surprised.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/poses/mouth-turn-p30-half.png
+FOLDS: none over 757 poses
+FOLDS expected: by-design closures, not findings — mouth_inner -8.5e-4 at ParamMouthOpenY=0, lip_upper 0.08 at ParamMouthOpenY=0, eye_L -2.6e-4 at ParamEyeLOpen=0, eye_R -2.6e-4 at ParamEyeROpen=0, lash_lower_L -2.3e-4 at ParamEyeLOpen=0, lash_lower_R -2.3e-4 at ParamEyeROpen=0, lash_L -2.3e-4 at ParamEyeLOpen=0, lash_R -2.3e-4 at ParamEyeROpen=0
+PHYSICS ok hairSway ParamAngleX, ParamAmbientSway -> ParamHairSwayX: step ParamAngleX=30 peak -13.70 at 0.02 s, final 0.00, moves 26.1 model px (hair_front); idle peak 3.70 at 18.18 s, 7.0 model px
+PHYSICS ok hairTilt ParamAngleZ -> ParamHairSwayZ: step ParamAngleZ=30 peak -8.81 at 0.02 s, final 0.00, moves 16.8 model px (hair_front); idle peak 0.02 at 10.40 s, 0.0 model px
