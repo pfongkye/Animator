@@ -121,3 +121,22 @@ Problems seen in the frames:
 
 About 15 tool calls of careful coordinate reading plus one failed cut and one picture edit. A novice could not do this by
 hand; the plugin's agent would have to do it, and it would still hit the colour-class problem with animal art.
+
+## Round 3b: the fox with a lip set (better mouth art)
+
+I drew the two lip-set files by hand as SVG, following the prompt rules in Iki's `iki-character` skill (stand-in for
+the image model): `chars/fox/parts/mouth_keyed.png` (open mouth, one closed outline, inside flat #00FF00, lower lip as
+a soft shade) and `mouth_interior.png` (red-brown cavity, white teeth band, pink tongue). Script: `chars/fox/make-lipset.mjs`.
+
+- Cut with `mouthKeyed` + `mouthInterior`: `CUT pass`. The tool wrote `mouth_inner`, `lip_upper`, `lip_lower`,
+  `mouth_teeth`, `mouth_tongue`. Report: opening 222 px wide, 70 px tall under a 6 px line.
+- Rig: no errors. Clip: `clips/fox-iki-lipset.mp4`. Close-ups: `chars/fox/mouth-lipset.png`.
+
+Result compared with round 3:
+- The mouth now opens and closes as one drawing: lips part over the cavity and tongue, and close to a single smile
+  line. No pale rectangle, no grey half-open frames.
+- Still visible: the closed mouth is a thinner, plainer smile than the original (the rig thins the line to 0.7 and the
+  original's corner hooks are gone, because the prompt rules forbid marks past the corners). The short line from the
+  nose to the mouth is gone too (it was inside the mouth box).
+- Unchanged from round 3: thin ghost outlines beside the cheeks and ears on head turns, and scratchy lash marks inside
+  the near eye at full turn.
