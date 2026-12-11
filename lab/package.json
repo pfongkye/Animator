@@ -10,7 +10,8 @@
     "esbuild": "^0.28.2",
     "playwright": "^1.65.2",
     "playwright-core": "^1.65.2",
-    "pngjs": "^7.0.0"
+    "pngjs": "^7.0.0",
+    "sharp": "^0.33.5"
   },
   "dependencies": {
     "@ikijs/engine": "^0.14.0",

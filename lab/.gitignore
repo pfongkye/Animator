@@ -6,3 +6,7 @@ tools/*/
 tools/*.zip
 spikes/bone2d/kit/
 spikes/bone2d/*.zip
+bin/
+spikes/iki/dist/
+spikes/rigby/dist/
+spikes/audio/*.wav
