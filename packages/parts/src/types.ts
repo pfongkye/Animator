@@ -25,9 +25,11 @@ export interface RawImage {
 export type ImageInput = string | Uint8Array | RawImage;
 
 export interface DetectOptions {
-  /** Components under this many pixels are dropped. Default 40. */
+  /** Sheet scale. Pixel sizes and classifier sizes are defined for a 1024x1024 sheet and multiplied by this. Default sqrt(width * height) / 1024. */
+  scale?: number;
+  /** Components under this many pixels are dropped. Default 40 at scale 1. */
   minArea?: number;
-  /** Components whose bboxes are at most this many pixels apart can merge. Default 20. */
+  /** Components whose bboxes are at most this many pixels apart can merge. Default 20 at scale 1. */
   mergeGap?: number;
   /** A component merges only if its area is at most this share of the other one. Default 0.25. */
   mergeMaxAreaRatio?: number;

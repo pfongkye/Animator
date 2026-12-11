@@ -11,6 +11,14 @@ const MASK_ALPHA = 0.5; // pixels at or above this alpha seed components
 const BAND = 3; // despill only within this many px of the background
 const OWN_RADIUS = 2; // fringe pixels this close to a part's mask belong to it
 const PAD = 2;
+/** Side length of the sheets the px constants and classifier rules were tuned on. */
+export const REFERENCE_SIZE = 1024;
+
+/** Scale of a sheet: sqrt(width * height) over REFERENCE_SIZE. 1 for the two 1024x1024 test sheets. */
+export function sheetScale(width: number, height: number): number {
+  return Math.sqrt(width * height) / REFERENCE_SIZE;
+}
+const scaled = (px: number, k: number) => Math.max(1, Math.round(px * k));
 
 async function load(input: ImageInput): Promise<RawImage> {
   if (typeof input === 'object' && !(input instanceof Uint8Array)) return input;
@@ -120,13 +128,14 @@ function dropSpecks(p: Canvas, minPx: number): void {
 }
 
 // Hand-cut fix 1 of lab/chars/fox-parts/cut-parts.mjs, with its default values.
-const FLICK_W = 14, FLICK_ARM = 32, FLICK_TOP = 14;
-function trimFlicks(p: Canvas): void {
+const FLICK_W0 = 14, FLICK_ARM0 = 32, FLICK_TOP0 = 14;
+function trimFlicks(p: Canvas, k: number): void {
+  const FLICK_W = scaled(FLICK_W0, k), FLICK_ARM = scaled(FLICK_ARM0, k), FLICK_TOP = scaled(FLICK_TOP0, k), SPAN = scaled(40, k);
   let x0 = p.w, x1 = 0, top = p.h;
-  for (let y = 0; y < p.h && y < top + 40; y++) for (let x = 0; x < p.w; x++) {
+  for (let y = 0; y < p.h && y < top + SPAN; y++) for (let x = 0; x < p.w; x++) {
     if (p.rgba[(y * p.w + x) * 4 + 3] > 128) { top = Math.min(top, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
   }
-  for (let y = top; y < top + 40 && y < p.h; y++) for (let x = 0; x < p.w; x++) {
+  for (let y = top; y < top + SPAN && y < p.h; y++) for (let x = 0; x < p.w; x++) {
     const dl = x - x0, dr = x1 - x;
     if (Math.min(dl, dr) < FLICK_W || (Math.min(dl, dr) < FLICK_ARM && y - top < FLICK_TOP)) p.rgba[(y * p.w + x) * 4 + 3] = 0;
   }
@@ -134,8 +143,9 @@ function trimFlicks(p: Canvas): void {
 
 
 // Hand-cut fixes 2 to 4 of lab/chars/fox-parts/cut-parts.mjs, with its default values (ERODE 7, PAD_TOP 14).
-const ERODE = 7, PAD_TOP = 14;
-function cleanInterior(p: Canvas): void {
+const ERODE0 = 7, PAD_TOP0 = 14;
+function cleanInterior(p: Canvas, k: number): void {
+  const ERODE = scaled(ERODE0, k), PAD_TOP = scaled(PAD_TOP0, k);
   const { rgba, w, h } = p, n = w * h;
   let solid = new Uint8Array(n);
   for (let i = 0; i < n; i++) solid[i] = rgba[i * 4 + 3] > 128 ? 1 : 0;
@@ -176,20 +186,23 @@ function cleanInterior(p: Canvas): void {
     for (const [i, j] of add) { for (let k = 0; k < 3; k++) rgba[i * 4 + k] = rgba[j * 4 + k]; solid[i] = 1; }
   }
   for (let i = 0; i < n; i++) rgba[i * 4 + 3] = solid[i] ? 255 : 0;
-  for (let x = bx0; x <= bx1; x++) for (let k = 1; k <= PAD_TOP; k++) {
-    if (by0 - k < 0) break;
-    const d = ((by0 - k) * w + x) * 4, s = (by0 * w + x) * 4;
+  for (let x = bx0; x <= bx1; x++) for (let j = 1; j <= PAD_TOP; j++) {
+    if (by0 - j < 0) break;
+    const d = ((by0 - j) * w + x) * 4, s = (by0 * w + x) * 4;
     for (let c = 0; c < 4; c++) rgba[d + c] = rgba[s + c];
   }
 }
 
 /** Finds the parts on a sheet and cuts one transparent crop per part. */
 export async function detectPartsWithCrops(input: ImageInput, options: DetectOptions = {}): Promise<DetectResult> {
-  const minArea = options.minArea ?? 40;
-  const mergeGap = options.mergeGap ?? 20;
-  const mergeRatio = options.mergeMaxAreaRatio ?? 0.25;
   const img = await load(input);
   const { data, width: W, height: H, channels: C } = img;
+  // Pixel sizes are given for a 1024x1024 sheet. k converts them to this sheet.
+  const k = options.scale ?? sheetScale(W, H);
+  const minArea = options.minArea ?? Math.max(1, Math.round(40 * k * k));
+  const mergeGap = options.mergeGap ?? scaled(20, k);
+  const mergeRatio = options.mergeMaxAreaRatio ?? 0.25;
+  const band = scaled(BAND, k), ownRadius = scaled(OWN_RADIUS, k), pad = scaled(PAD, k);
   const bg = options.background ?? estimateBackground(img);
 
   // Alpha per pixel.
@@ -221,25 +234,25 @@ export async function detectPartsWithCrops(input: ImageInput, options: DetectOpt
     const n = c.pixels.length;
     const width = c.x1 - c.x0 + 1, height = c.y1 - c.y0 + 1;
     const features: Features = {
-      area: n, width, height, aspect: width / height, fill: n / (width * height),
+      area: n / (k * k), width: width / k, height: height / k, aspect: width / height, fill: n / (width * height),
       r: r / n, g: g / n, b: b / n, white: white / n, green: green / n, dark: dark / n,
     };
     const { label, confidence } = classify(features);
 
     // Canvas: the component bbox plus room for fringe pixels and the pad.
-    const m = OWN_RADIUS + PAD + 2;
+    const m = ownRadius + pad + 2;
     const cx0 = Math.max(0, c.x0 - m), cy0 = Math.max(0, c.y0 - m);
     const cx1 = Math.min(W, c.x1 + 1 + m), cy1 = Math.min(H, c.y1 + 1 + m);
     const w = cx1 - cx0, h = cy1 - cy0;
     const own = new Uint8Array(w * h);
     for (const p of c.pixels) {
       const px = (p % W) - cx0, py = ((p / W) | 0) - cy0;
-      for (let dy = -OWN_RADIUS; dy <= OWN_RADIUS; dy++) for (let dx = -OWN_RADIUS; dx <= OWN_RADIUS; dx++) {
+      for (let dy = -ownRadius; dy <= ownRadius; dy++) for (let dx = -ownRadius; dx <= ownRadius; dx++) {
         const nx = px + dx, ny = py + dy;
         if (nx >= 0 && ny >= 0 && nx < w && ny < h) own[ny * w + nx] = 1;
       }
     }
-    // nearBg is 1 where a pixel outside this part's mask, or the canvas edge, lies within BAND px.
+    // nearBg is 1 where a pixel outside this part's mask, or the canvas edge, lies within band px.
     // Only this part's own mask counts, so neighbors and dropped specks do not change the crop.
     const inMask = new Uint8Array(w * h);
     for (const p of c.pixels) inMask[(((p / W) | 0) - cy0) * w + (p % W) - cx0] = 1;
@@ -248,7 +261,7 @@ export async function detectPartsWithCrops(input: ImageInput, options: DetectOpt
       const tmp = new Uint8Array(w * h);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         let hit = 0;
-        for (let dx = -BAND; dx <= BAND && !hit; dx++) {
+        for (let dx = -band; dx <= band && !hit; dx++) {
           const nx = x + dx;
           if (nx < 0 || nx >= w || !inMask[y * w + nx]) hit = 1;
         }
@@ -256,7 +269,7 @@ export async function detectPartsWithCrops(input: ImageInput, options: DetectOpt
       }
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         let hit = 0;
-        for (let dy = -BAND; dy <= BAND && !hit; dy++) {
+        for (let dy = -band; dy <= band && !hit; dy++) {
           const ny = y + dy;
           if (ny < 0 || ny >= h || tmp[ny * w + x]) hit = 1;
         }
@@ -285,11 +298,11 @@ export async function detectPartsWithCrops(input: ImageInput, options: DetectOpt
     }
     const canvas: Canvas = { rgba, w, h, x0: cx0, y0: cy0 };
     if (label === 'mouth_keyed' && options.trimMouthFlicks) {
-      trimFlicks(canvas);
-      dropSpecks(canvas, 15);
+      trimFlicks(canvas, k);
+      dropSpecks(canvas, Math.max(1, Math.round(15 * k * k)));
     }
 
-    if (label === 'mouth_interior' && options.cleanMouthInterior) cleanInterior(canvas);
+    if (label === 'mouth_interior' && options.cleanMouthInterior) cleanInterior(canvas, k);
 
     // Trim to alpha > 8, then pad.
     let tx0 = w, ty0 = h, tx1 = -1, ty1 = -1;
@@ -297,8 +310,8 @@ export async function detectPartsWithCrops(input: ImageInput, options: DetectOpt
       if (x < tx0) tx0 = x; if (x > tx1) tx1 = x; if (y < ty0) ty0 = y; if (y > ty1) ty1 = y;
     }
     if (tx1 < 0) continue;
-    const ox0 = Math.max(0, tx0 - PAD), oy0 = Math.max(0, ty0 - PAD);
-    const ox1 = Math.min(w, tx1 + 1 + PAD), oy1 = Math.min(h, ty1 + 1 + PAD);
+    const ox0 = Math.max(0, tx0 - pad), oy0 = Math.max(0, ty0 - pad);
+    const ox1 = Math.min(w, tx1 + 1 + pad), oy1 = Math.min(h, ty1 + 1 + pad);
     const ow = ox1 - ox0, oh = oy1 - oy0;
     const out = new Uint8Array(ow * oh * 4);
     for (let y = 0; y < oh; y++) {

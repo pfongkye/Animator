@@ -37,8 +37,9 @@ A shape that matches no rule gets `unknown` with confidence under 0.5. It is nev
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `minArea` | 40 | Smallest component kept, in px. |
-| `mergeGap` | 20 | Largest pixel gap for a merge. |
+| `scale` | `sqrt(width * height) / 1024` | Multiplies every px size below, the mouth-cleanup constants and the classifier sizes. Set it by hand when the parts are not drawn at the sheet's scale. |
+| `minArea` | 40 at scale 1 | Smallest component kept, in px. |
+| `mergeGap` | 20 at scale 1 | Largest pixel gap for a merge. |
 | `mergeMaxAreaRatio` | 0.25 | Largest area share of a merged piece. |
 | `background` | border median | Background RGB. |
 | `trimMouthFlicks` | false | Hand-cut fix 1 of the sheet-1 script. |
@@ -46,6 +47,42 @@ A shape that matches no rule gets `unknown` with confidence under 0.5. It is nev
 
 The sheet-1 script applies both fixes. The IoU test for sheet 1 turns them on. Without them the sheet-1 `mouth_keyed` IoU is 0.82 and `mouth_interior` is 0.87.
 
+CLI flags `--trim-mouth-flicks` and `--clean-mouth-interior` set the two mouth options.
+
+## Sheet size
+
+The size rules in `src/classify.ts` and the px constants in `src/detect.ts` are defined for a 1024x1024 sheet. Features are divided by `scale` before the rules run, so a sheet resampled to 512 or 1536 px gives the same labels. The test `sheet resolution` checks both sizes on both sheets. The scale comes from the sheet size, not from the character size.
+
+## Checks
+
+```
+npx parts check <parts-dir>
+```
+
+`<parts-dir>` is the output of `parts detect`. Writes `checks.json` to it: one entry per part with `id`, `label`, `passed` and `failures` (`{rule, message, measured, limit}`). Prints one line per part or failure. Exits 0 when all parts pass, 1 when any fails, 2 on bad arguments. `checks.json` is written in both cases.
+
+```ts
+import { checkPart, DEFAULT_RULES } from './src/index.js';
+checkPart({ id, label, rgba, width, height, eyewhite }, DEFAULT_RULES); // { id, label, passed, failures }
+```
+
+Message form: `mouth_keyed: mouth-green-flat: 52 per channel measured, limit 24`. All limits and the labels each rule applies to are in `src/rules.ts`.
+
+| Rule | Applies to | Test | Limit |
+| --- | --- | --- | --- |
+| `outline-closed` | face, iris, brow, nose, mouth_keyed | Outline pixels are opaque with luminance under 90. Flood fill from the transparent border pixels crosses transparent and fill pixels. Counts the core pixels of the largest fill region it reaches. Core pixels are 5 px or more from a non-fill pixel. | 0 pixels |
+| `mouth-green-flat` | mouth_keyed | Largest per-channel difference from #00FF00 over the core pixels. | 24 |
+| `mouth-corners` | mouth_keyed | Opaque pixels left of the fill's leftmost pixel or right of its rightmost, as a share of the fill width. The fill is the largest non-outline region, so the outline end is inside the allowance. | 5 % |
+| `edge-touch` | every label | Opaque pixels (alpha 128 or more) on the crop edge. Detect crops carry a 2 px pad, so a hit means the part runs off the sheet. | 0 pixels |
+| `iris-centred` | iris | Alpha-weighted centroids of the iris and eyewhite crops, each taken from its crop centre, then compared. The distance is a share of the eyewhite width. `checkDir` pairs the k-th iris with the k-th eyewhite. An iris with no eyewhite is not checked. | 10 % |
+
+Choices the spec left open:
+- `mouth-*` rules apply to `mouth_keyed`, which holds the green fill. `mouth_interior` is the cavity, teeth and tongue and is not green.
+- `eyewhite` is not in `outline-closed`: its lid line ends in a light tip at the tear duct.
+- Iris and eyewhite are separate crops, so the common frame is the crop centre. The composer anchors layers the same way.
+- On the fox, `body` fails `edge-touch` on both sheets (285 px on sheet 1, 606 px on sheet 2) because the body runs off the bottom of the sheet. Round 5 lists this as a part to regenerate.
+- Sheet 1 `mouth_keyed` fails `mouth-corners` (11.1 %) because of the hook flicks. It passes when detected with `--trim-mouth-flicks`.
+
 ## Test
 
-`npm test` runs vitest in about 3 s. `npx tsc --noEmit` type-checks.
+`npm test` runs vitest in about 5 s. `npx tsc --noEmit` type-checks.

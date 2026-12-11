@@ -1,16 +1,36 @@
 import { detectPartsWithCrops } from './detect.js';
 import { writeResult } from './crops.js';
+import { checkDir } from './check-dir.js';
 
-const USAGE = 'usage: parts detect <sheet> <out-dir>';
+const USAGE = 'usage: parts detect <sheet> <out-dir> [--trim-mouth-flicks] [--clean-mouth-interior]\n       parts check <parts-dir>';
 
 export async function main(argv: string[]): Promise<number> {
-  const [cmd, sheet, outDir] = argv;
-  if (cmd !== 'detect' || !sheet || !outDir) {
+  const flags = argv.filter((a) => a.startsWith('--'));
+  const [cmd, sheet, outDir] = argv.filter((a) => !a.startsWith('--'));
+  if (cmd === 'check') {
+    if (!sheet || outDir || flags.length) { console.error(USAGE); return 2; }
+    try {
+      const checks = await checkDir(sheet);
+      for (const c of checks) {
+        if (c.passed) console.log(`${c.id} ok`);
+        for (const f of c.failures) console.log(f.message);
+      }
+      return checks.every((c) => c.passed) ? 0 : 1;
+    } catch (e) {
+      console.error(`parts: ${(e as Error).message}`);
+      return 1;
+    }
+  }
+  const known = ['--trim-mouth-flicks', '--clean-mouth-interior'];
+  if (cmd !== 'detect' || flags.some((f) => !known.includes(f)) || !sheet || !outDir) {
     console.error(USAGE);
     return 2;
   }
   try {
-    const result = await detectPartsWithCrops(sheet);
+    const result = await detectPartsWithCrops(sheet, {
+      trimMouthFlicks: flags.includes('--trim-mouth-flicks'),
+      cleanMouthInterior: flags.includes('--clean-mouth-interior'),
+    });
     await writeResult(outDir, result);
     for (const p of result.parts) {
       const { x, y, width, height } = p.bbox;

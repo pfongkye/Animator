@@ -1,0 +1,54 @@
+import type { Label } from '../labels.js';
+
+/** Codes of the Iki part rules. They are stable: later steps match on them. */
+export const RULE_CODES = ['outline-closed', 'mouth-green-flat', 'mouth-corners', 'edge-touch', 'iris-centred'] as const;
+export type RuleCode = (typeof RULE_CODES)[number];
+
+export interface Rules {
+  /** Pixels with alpha at or above this are opaque (0-255). */
+  opaqueAlpha: number;
+  /** Opaque pixels with luminance under this are outline pixels (0-255). */
+  outlineLuminance: number;
+  /** Fill pixels this close (Chebyshev, px) to a non-fill pixel are not core. Core pixels are the inner pixels. */
+  coreDepth: number;
+  /** outline-closed: most core pixels of the main fill that the outside flood fill may reach. */
+  maxLeakedPixels: number;
+  /** mouth-green-flat: fill color. */
+  mouthGreen: readonly [number, number, number];
+  /** mouth-green-flat: most a core pixel may differ from mouthGreen in any one channel. */
+  mouthGreenTolerance: number;
+  /** mouth-corners: most the mouth may extend past the fill at either end, in percent of the fill width. */
+  mouthCornerOverhangPercent: number;
+  /** edge-touch: most opaque pixels on the image edge. */
+  maxEdgePixels: number;
+  /** iris-centred: most the iris centroid may be off the eye-white centroid, in percent of the eye-white width. */
+  irisOffsetPercent: number;
+  /** Labels each rule applies to. */
+  applies: Record<RuleCode, readonly Label[]>;
+}
+
+const ALL_LABELS: readonly Label[] = [
+  'face', 'hair_front', 'eyewhite', 'iris', 'brow', 'nose', 'mouth_keyed', 'mouth_interior', 'body', 'unknown',
+];
+
+export const DEFAULT_RULES: Rules = {
+  opaqueAlpha: 128,
+  outlineLuminance: 90,
+  coreDepth: 5,
+  maxLeakedPixels: 0,
+  mouthGreen: [0, 255, 0],
+  mouthGreenTolerance: 24,
+  mouthCornerOverhangPercent: 5,
+  maxEdgePixels: 0,
+  irisOffsetPercent: 10,
+  applies: {
+    // Parts drawn with a closed dark outline. hair_front, body and mouth_interior have an open or no outline.
+    // eyewhite is left out: its lid line ends in a light tip at the tear duct, so it is open by design.
+    'outline-closed': ['face', 'iris', 'brow', 'nose', 'mouth_keyed'],
+    // mouth_keyed holds the flat green fill. mouth_interior is the cavity with teeth and tongue.
+    'mouth-green-flat': ['mouth_keyed'],
+    'mouth-corners': ['mouth_keyed'],
+    'edge-touch': ALL_LABELS,
+    'iris-centred': ['iris'],
+  },
+};
