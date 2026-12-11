@@ -1,0 +1,123 @@
+# Building-block findings (December 2026)
+
+Method: install or build each tool in the sandbox, drive it headlessly, render a short clip.
+Sandbox: 8 CPU, no GPU, software WebGL (SwiftShader). Numbers below are from this machine.
+
+## Tested (clips rendered)
+
+| Block | What was run | Result |
+|---|---|---|
+| Bone 2D (MIT, 90 stars, created 2026-11-16) | Built editor, exported "Web game" zip (kit.json + bone2d.js, 305 KB), stepped the player at fixed 30 fps in headless Chromium | `clips/bone2d-fox.mp4`: fox walks, then waves. 180 frames in ~6.4 s. |
+| Iki (MIT, 63 stars, created 2026-06-04, 3 contributors, releases several times a week) | Bundled `@ikijs/engine` from npm, loaded sample `mint.iki`, overrode `requestAnimationFrame` to step time, drove mouth from Rhubarb cues, expressions and motions by name | `clips/iki-talking.mp4`: wave, smile, blink, talking, nod, laugh, camera push-in, with voice. 198 frames in 11 s. |
+| Kokoro TTS via kokoro-onnx (Apache-2.0) | CPU only, voice `af_heart` | 5.76 s of speech in 1.77 s. 54 voices. Model files come from GitHub releases (Hugging Face is blocked in this sandbox). |
+| Rhubarb Lip Sync 1.14.0 (MIT) | Linux release binary on the Kokoro WAV | 38 mouth cues (A-H, X) in 6.4 s, about real time. |
+| FFmpeg 9.0 (static build via imageio-ffmpeg) | Muxing frames + audio, background compositing | Works. |
+| Headless Chromium (`@sparticuz/chromium`) + Playwright | WebGL2 frame capture | Works. The Playwright CDN is blocked, so the browser comes from npm. |
+
+## Not tested (data from repo metadata only)
+
+| Block | License | Stars | Note |
+|---|---|---|---|
+| Rigby2D (jaisurya-dev-art/rigby2d) | Apache-2.0 / MIT | 482 | Created 2026-10-13, 7 contributors. Lists PSD auto-rig, lip-sync, video render, MCP server, many runtimes. Public beta. Needs a trial. |
+| Inochi2D | BSD-2-Clause | 1,901 | Older (2020), Live2D-style puppets. |
+| Revideo | MIT | 4,267 | Last push 2026-07. |
+| Motion Canvas | MIT | 20,815 | Last push 2026-07, last stable 3.17.2 (Dec 2024). |
+| Remotion | Custom (not OSI) | 78,226 | Free for individuals and teams up to 3 people, paid above. |
+| Synfig | GPL-3.0 | 2,512 | Desktop GUI tool, hard to automate. |
+| OpenToonz | Custom/BSD-like | 8,454 | Desktop GUI tool, frame-by-frame. |
+| Piper TTS (rhasspy) | MIT | 11,348 | Repository archived. |
+
+## Observed limits
+
+- Bone 2D's editor is a professional rigging tool (hierarchy, dopesheet, weights). It is not novice-friendly. The runtime is the useful part.
+- Bone 2D demo fox: walk cycle has one visible leg pose quirk, so rig quality depends on the art and rig.
+- Iki sample models are anime-style, front-facing, with a fixed set of standard parameters. Good for talking scenes, not for walking across a scene.
+- Character creation by AI in Iki needs Claude Code or Codex plus a paid image tool (15-20 images per character). Not run here.
+- Both projects are weeks to months old, with 1-3 main contributors.
+- The 15-minute render estimate: Bone 2D clip ran about 28 fps, so 27,000 frames take about 16 minutes on 8 CPUs. Iki ran about 18 fps.
+
+---
+
+# Round 2: Rigby2D and auto-rigging a new character (2026-12-11)
+
+Test character: "Pip", a flat vector figure I drew as SVG and split into 17 same-size transparent PNG layers
+(`chars/pip/layers/`, generator `chars/pip/make-layers.mjs`). It is crude on purpose. It is NOT AI-generated art.
+
+## Rigby2D (jaisurya-dev-art/rigby2d, v0.6.2)
+
+Real repo: 482 stars, Apache-2.0 / MIT, created 2026-10-13, 7 contributors, pushed daily. (The earlier clone was a 0-star mirror.)
+
+| Step | Result |
+|---|---|
+| `rigby autorig pip.psd` | PSD built with ag-psd from the PNG layers. All 17 layers identified by name. 25 bones, 4 IK constraints, no warnings. `validate` passes. |
+| `rigby call retarget_animation` (NILA idle + wave -> Pip) | Worked in world mode. Unmatched bones (neck, braids, hands, feet) are skipped and listed. |
+| `rigby call batch_edit` (34 operations) | Added a 1 s "march" animation (IK foot/hand targets + root bob + head tilt) from a JSON file. This is the route an AI agent would use to animate. |
+| Export + render | `rigby export` wrote JSON + atlas. Rendered through the repo's own WebGL renderer in headless Chromium: 240 frames in 13.4 s. Clip: `clips/pip-rigby.mp4`. |
+
+Observed problems:
+- `mouth` and `mouth_open` became two always-visible slots, so the open mouth shows all the time. Mouth swaps need the alternate-image naming (`mouth_A`, `mouth_O`, ...), which I did not use.
+- Arms (rounded rectangles turned into weighted meshes) bend with visible lumps.
+- `rigby render` needs the installed desktop app, a GPU and NVENC. Not usable here. I used the runtime directly instead.
+- Lip-sync downloads a Whisper model from Hugging Face (blocked here). The docs say it can read a timing file from another tool (for example Rhubarb). Not tested.
+- NILA, Rigbytron and the scene demo are under a demo license: evaluation and learning only, not for your own products.
+
+## Iki auto-rig on Pip (no AI)
+
+| Step | Result |
+|---|---|
+| `auto_rig_from_layers` via `@ikijs/mcp` (stdio) | 15 role-named layers (leg layers left out, Iki is bust/upper body). 19 parts, 200 KB `.iki`, no errors, turn and fold checks reported OK. |
+| Render with the same stepping harness | `clips/pip-synthetic.mp4`: blink, smile, talking (open mouth), nod, tilt, camera push-in. |
+
+Observed problems:
+- The "laugh" expression closes the eyes. Pip has no lash or lid layers, so the closed eye is plain skin (no line). Expressive blinks need lash and lid layers in the art.
+- Layer naming is strict (`eye_L`, `iris_L`, `mouth_open`, ...).
+- `measure_layers` takes `layersDir`, not a layer list (my call was wrong). The rig itself worked without it.
+
+## What could NOT be tested
+
+- Iki's AI routes ("draw every part", "cut a picture"). They need Claude Code or Codex with the plugin and an image model (the README says the Codex image tool on a ChatGPT plan; 15-20 images per character).
+- Any text-to-image service. The sandbox cannot reach Hugging Face or a free image API.
+- Whether AI-drawn art separates into clean layers. That is the weak point for novices.
+
+---
+
+# Round 3: Iki "cut a finished picture" route on the user's fox (2026-12-11)
+
+Source: `pfongkye/Animator/assets/image_7fb3a3ac.jpg` (1024x1024 JPEG, flat vector fox bust, white background).
+Copy in `chars/fox/picture.jpg`. No image model was used; I did the landmark reading myself from zoomed grid views
+(the work the plugin's AI agent does), with Iki's own tools: `view_illustration_grid`, `cut_layers_from_illustration`,
+`auto_rig_from_layers`.
+
+## Steps and outcome
+
+1. Survey: picture passes the skill's rejection list (front-facing, flat backdrop, face 545 px wide on the 1100 px canvas,
+   325 px below the chin vs 240 px eye-to-chin).
+2. First cut: `CUT FAIL` on both eye boxes (clipped by 4-5 px). The tool printed the exact fix. After the fix, eyes,
+   irises, brows, nose and mouth passed.
+3. Second problem, not fixable with landmarks: the **whole fox (head, neck, chest) came out as one "face" layer and the
+   `body` layer was empty.** Cause: the skin/hair split is by colour, and the fox's face, neck and chest share the same
+   orange and cream. The face flood leaked through two ~37 px gaps in the jaw outline.
+4. Workaround: I drew two short lines in the outline's own colour (RGB 107,39,13) across the gaps, in a copy
+   (`chars/fox/picture-patched.png`, script `chars/fox/patch-jaw.mjs`). After that: `CUT pass`, face 277k px, body 183k px.
+   This edits the user's picture slightly.
+5. Black ear tips became `hair_back` (the "hair" colour class had to be given something). `hair_front` stayed empty and was left out.
+6. `auto_rig_from_layers`: rigged without errors (680 KB `.iki`).
+
+## Render results (`clips/fox-iki.mp4`, `clips/fox-iki-openmouth.mp4`)
+
+Works: blink, gaze, head turn, nod, tilt, smile, laugh (eyes close to lash lines), ear tips follow the head, camera push-in.
+
+Problems seen in the frames:
+- Talking with the stretched closed mouth (`fox-iki.mp4`): the smile line stretches into a long U and a pale rectangle
+  (the mouth box, which includes cream muzzle) shows around it. Looks wrong.
+- With a hand-drawn open mouth added as `mouth_open.png` (`fox-iki-openmouth.mp4`): the open mouth looks right at full
+  opening, but mid-opening frames show a washed-out grey mouth (the cross-fade of two layers). The proper fix is the
+  tool's "lip set" route (keyed mouth + interior), which needs generated art.
+- Thin ghost outlines beside the ears and cheeks on turns (the outline is cut into separate layers).
+- No hair physics ("PHYSICS: no rigs"), since a fox has no hair layer.
+- Non-human anatomy needs workarounds: ears ride the face plate, ear tips are forced into the hair class.
+
+## Effort
+
+About 15 tool calls of careful coordinate reading plus one failed cut and one picture edit. A novice could not do this by
+hand; the plugin's agent would have to do it, and it would still hit the colour-class problem with animal art.

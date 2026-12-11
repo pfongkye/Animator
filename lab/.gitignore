@@ -1,0 +1,8 @@
+node_modules/
+.venv/
+.pw/
+models/
+tools/*/
+tools/*.zip
+spikes/bone2d/kit/
+spikes/bone2d/*.zip

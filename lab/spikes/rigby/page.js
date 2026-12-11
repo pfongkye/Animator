@@ -1,0 +1,26 @@
+import { parseAtlas } from '../../tools/rigby2d/src/core/atlas.js';
+import { readSkeletonJson } from '../../tools/rigby2d/src/core/interop.js';
+import { Pose } from '../../tools/rigby2d/src/core/pose.js';
+import { AnimationState } from '../../tools/rigby2d/src/core/state.js';
+import { WebGLRenderer } from '../../tools/rigby2d/src/webgl/renderer.js';
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: false, preserveDrawingBuffer: true });
+const renderer = new WebGLRenderer(gl);
+const state = new AnimationState();
+const json = await (await fetch('./pip.json')).json();
+const sk = readSkeletonJson(json, 'pip.json').skeleton;
+const atlas = parseAtlas(await (await fetch('./pip.atlas')).text());
+const pages = new Map();
+for (const p of atlas.pages) pages.set(p.name, await createImageBitmap(await (await fetch('./' + p.name)).blob(), { premultiplyAlpha: 'none' }));
+const textures = renderer.atlasTextures(atlas, pages);
+const pose = new Pose(sk);
+window.__anims = sk.animations.map((a) => a.name);
+window.__play = (name, loop, mix) => state.setAnimation(sk, 0, name, loop, mix);
+window.__step = (dt, cam) => {
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0.812, 0.91, 0.835, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  state.update(sk, dt); state.apply(sk, pose);
+  renderer.begin(canvas.width, canvas.height, cam); renderer.drawSkeleton(sk, pose, textures); renderer.end();
+  return canvas.toDataURL('image/png').split(',')[1];
+};
+window.__ready = true;

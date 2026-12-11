@@ -1,0 +1,13 @@
+import { launch } from '../../lib/browser.mjs';
+import { serve } from '../../lib/serve.mjs';
+const { server, url } = await serve(new URL('./dist', import.meta.url).pathname);
+const b = await launch();
+const page = await b.newPage();
+page.on('console', (m) => console.log('console', m.type(), m.text()));
+page.on('pageerror', (e) => console.log('pageerror', e.message));
+page.on('requestfailed', (r) => console.log('reqfailed', r.url()));
+page.on('response', (r) => console.log(r.status(), r.url().split('/').pop()));
+await page.goto(url + '/index.html');
+await page.waitForTimeout(8000);
+console.log('ready?', await page.evaluate(() => window.__ready));
+await b.close(); server.close();

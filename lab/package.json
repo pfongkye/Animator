@@ -1,0 +1,21 @@
+{
+  "name": "animation-lab",
+  "version": "1.0.0",
+  "description": "Experiments for an AI-assisted short-animation tool: render, rig and voice open-source building blocks headlessly",
+  "scripts": {},
+  "type": "commonjs",
+  "devDependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "ag-psd": "^34.2.6",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
+    "playwright-core": "^1.65.2",
+    "pngjs": "^7.0.0"
+  },
+  "dependencies": {
+    "@ikijs/engine": "^0.14.0",
+    "@ikijs/format": "^0.14.0",
+    "@ikijs/mcp": "^0.41.0"
+  },
+  "private": true
+}
