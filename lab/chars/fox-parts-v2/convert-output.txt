@@ -1,0 +1,4 @@
+cmd: node chars/fox-parts-v2/convert-sheet.mjs /projects/sandbox/Animator/assets/image_fa0f2925.jpg chars/fox-parts-v2/sheet.png
+input: /projects/sandbox/Animator/assets/image_fa0f2925.jpg 1024x1024 ch=3 bytes=475675
+output: chars/fox-parts-v2/sheet.png 1024x1024 ch=3 bytes=844047
+raw pixel equality: PASS
