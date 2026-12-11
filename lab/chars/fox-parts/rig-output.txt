@@ -1,0 +1,6 @@
+/projects/sandbox/animation-lab/chars/fox-parts/out/fox-parts.iki
+RIGPLAN: turn.amount=1 turn.featureLead=1 turn.eyeForeshorten=1 turn.noseLead=1 turn.farEar=0 hair.follow=1 hair.outlineFollow=0 hair.sway=1 eyes.blink=0.6
+FOLDS: none over 757 poses
+FOLDS expected: by-design closures, not findings — mouth_inner -1.2e-3 at ParamMouthOpenY=0, lip_upper 0.08 at ParamMouthOpenY=0, eye_L -2.7e-4 at ParamEyeLOpen=0, eye_R -2.7e-4 at ParamEyeROpen=0, lash_lower_L -2.3e-4 at ParamEyeLOpen=0, lash_lower_R -2.3e-4 at ParamEyeROpen=0, lash_L -2.3e-4 at ParamEyeLOpen=0, lash_R -2.3e-4 at ParamEyeROpen=0
+PHYSICS ok hairSway ParamAngleX, ParamAmbientSway -> ParamHairSwayX: step ParamAngleX=30 peak -13.70 at 0.02 s, final 0.00, moves 26.1 model px (hair_front); idle peak 3.70 at 18.18 s, 7.0 model px
+PHYSICS ok hairTilt ParamAngleZ -> ParamHairSwayZ: step ParamAngleZ=30 peak -8.81 at 0.02 s, final 0.00, moves 16.8 model px (hair_front); idle peak 0.02 at 10.40 s, 0.0 model px

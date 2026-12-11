@@ -1,0 +1,29 @@
+# layers  (/projects/sandbox/animation-lab/chars/fox-parts/layers)
+
+role          size        bbox-centre    mass-centre   margins t/b/l/r
+body          620x486     550,857        550,887       614/0/240/240
+brow_L        105x36      645,405        640,400       387/677/593/402
+brow_R        105x36      455,405        460,400       387/677/403/592
+eye_L         98x70       636,475        633,476       440/590/587/415
+eye_R         98x70       464,475        466,476       440/590/415/587
+face          400x401     550,437        550,445       237/462/350/350
+hair_front    16x8        550,335        550,335       331/761/542/542
+iris_L        50x50       631,480        630,480       455/595/606/444
+iris_R        50x50       469,480        468,480       455/595/444/606
+lash_L        95x36       637,458        640,454       440/624/590/415
+lash_R        95x36       462,458        459,454       440/624/415/590
+lash_lower_L  95x35       634,492        629,496       475/590/587/418
+lash_lower_R  95x35       465,492        470,496       475/590/418/587
+lip_lower     44x11       550,622        550,623       617/472/528/528
+lip_upper     100x14      550,571        549,570       564/522/500/500
+mouth_inner   92x54       550,595        549,588       568/478/504/504
+mouth_teeth   66x14       550,576        550,576       569/517/517/517
+mouth_tongue  52x16       550,600        550,599       592/492/524/524
+nose          20x14       550,549        549,548       542/544/540/540
+
+lips: opening 92 px wide, 53 px tall at its centre under a 3 px line — no slit below MouthOpen 0.04
+
+# checks
+
+- mouth_inner: 14% of the opening is transparent inside the interior's own span (over 5%) — the face shows through it. Regenerate mouth_interior.png as one solid cavity. Billed.
+- hair_back: missing — without it the silhouette is flat behind the face.
