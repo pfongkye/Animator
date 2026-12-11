@@ -1,0 +1,47 @@
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/body.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/face.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/nose.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/mouth_inner.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/mouth_tongue.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/mouth_teeth.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/lip_lower.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/lip_upper.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/eye_L.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/eye_R.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/iris_L.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/iris_R.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/lash_lower_L.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/lash_lower_R.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/lash_L.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/lash_R.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/brow_L.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/brow_R.png
+/projects/sandbox/animation-lab/chars/fox-parts-v2/layers/hair_front.png
+# layers  (/projects/sandbox/animation-lab/chars/fox-parts-v2/layers)
+
+role          size        bbox-centre    mass-centre   margins t/b/l/r
+body          802x304     551,948        550,974       796/0/150/148
+brow_L        105x35      645,405        639,400       388/677/593/402
+brow_R        105x35      455,405        461,400       388/677/403/592
+eye_L         98x69       636,475        629,476       441/590/587/415
+eye_R         98x69       464,475        470,476       441/590/415/587
+face          400x402     550,437        550,443       236/462/350/350
+hair_front    660x500     550,425        554,386       175/425/220/220
+iris_L        50x50       631,480        631,479       455/595/606/444
+iris_R        50x50       469,480        469,479       455/595/444/606
+lash_L        95x36       637,459        638,456       441/623/590/415
+lash_R        95x36       462,459        461,456       441/623/415/590
+lash_lower_L  84x35       629,492        627,495       475/590/587/429
+lash_lower_R  84x35       471,492        472,495       475/590/429/587
+lip_lower     52x20       550,609        550,610       599/481/524/524
+lip_upper     76x15       550,581        549,577       574/511/512/512
+mouth_inner   73x33       550,592        550,590       576/491/514/513
+mouth_teeth   55x9        550,581        550,581       577/514/523/522
+mouth_tongue  41x11       550,600        550,599       595/494/530/529
+nose          20x21       550,545        549,541       535/544/540/540
+
+lips: opening 73 px wide, 32 px tall at its centre under a 3 px line — no slit below MouthOpen 0.06
+
+# checks
+
+- hair_back: missing — without it the silhouette is flat behind the face.
