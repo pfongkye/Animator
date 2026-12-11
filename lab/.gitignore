@@ -6,3 +6,15 @@ tools/*/
 tools/*.zip
 spikes/bone2d/kit/
 spikes/bone2d/*.zip
+bin/
+spikes/iki/dist/
+spikes/rigby/dist/
+spikes/audio/*.wav
+chars/fox/picture.jpg
+chars/fox/layers/
+chars/fox/out/
+chars/pip/layers/
+chars/pip/out/
+chars/pip/pip.psd
+spikes/iki/test-*.png
+spikes/bone2d/*.png
