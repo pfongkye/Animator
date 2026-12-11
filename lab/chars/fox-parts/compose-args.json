@@ -1,0 +1,1 @@
+{"partsDir": "chars/fox-parts/parts", "outDir": "chars/fox-parts/layers", "layout": {"body": {"src": "body.png", "cx": 550, "cy": 890, "w": 620}, "mouth_inner": {"src": "mouth_keyed.png", "cx": 550, "cy": 596, "w": 100}, "hair_front": {"src": "hair_front.png", "cx": 550, "cy": 335, "w": 16}}}

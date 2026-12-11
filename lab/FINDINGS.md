@@ -140,3 +140,45 @@ Result compared with round 3:
   nose to the mouth is gone too (it was inside the mouth box).
 - Unchanged from round 3: thin ghost outlines beside the cheeks and ears on head turns, and scratchy lash marks inside
   the near eye at full turn.
+
+## Round 4: fox rigged from a parts sheet (`assets/image_2d6cf6ec.jpg`)
+
+What ran (details of the cut and rig are in `chars/fox-parts/`): `cut-parts.mjs` split the magenta-keyed sheet into
+part PNGs; `compose_layers_from_parts`, `measure_layers`, `auto_rig_from_layers` and `validate_iki` ran with no
+errors. Then `spikes/iki/render-fox-parts.mjs` (copy of `render-fox-lipset.mjs`, model `fox-parts.iki`) rendered
+`clips/fox-parts-iki.mp4`, 6.6 s, 1280x720, 30 fps, H.264 with AAC audio delayed 500 ms. Same Kokoro line
+(`kit-line.wav`) and Rhubarb cues (`dist/cues.json`) as round 3b; the page bundle was rebuilt with esbuild.
+
+Tool lines:
+- `validate_iki`: `OK`
+- `auto_rig_from_layers`: `FOLDS: none over 757 poses`, physics `ok` for hairSway and hairTilt.
+- `measure_layers`: warns that `mouth_inner` is 14% transparent inside the interior span (limit 5%, not fixed) and
+  that `hair_back` is missing.
+- `ffmpeg -i clip -f null -` decodes the whole clip without errors.
+
+Compared with `clips/fox-iki-lipset.mp4` (frames at 0.2, 1.0, 3.0, 5.0 s):
+- Better: the head is a single plate with proper ears, so ear shape, cheek fur and the nose are cleaner and more
+  appealing than the first fox. The face is larger relative to the body. The nose and brows turn with the head.
+- The mouth opens and closes with the cues, but the opening is small in the sampled frames. The wide-open (Rhubarb
+  A/D) frames were not individually inspected.
+
+Defects seen in the frames, and the part to regenerate in Gemini:
+- Thin stray hook lines beside both cheeks and at the ear edges, visible at rest and worse on the head turn at 5 s
+  (ghost outlines). They are fur tufts and outline fragments that the cut left outside the head silhouette. Regenerate
+  the head plate (`face`) with a clean closed outline and no loose tufts or outline fragments past the cheeks.
+- Mouth: the closed mouth is a thin smile line with no nose-to-mouth line (philtrum), and the corner hooks were
+  trimmed. Regenerate the mouth set (`mouth_keyed`, `mouth_interior`) with a defined lip line, the philtrum drawn
+  as part of the mouth, and no marks past the corners.
+- Eyes: the iris sits toward the inner corner and looks sideways at rest, and the eye white shows a pale sliver on
+  the far eye when turned (3 s). Regenerate `eyewhite` and `iris` as a pair with the iris centred and fully inside
+  the white, with a margin all round.
+- Brows: dark orange patches around the eyes come from the head plate shading and sit under the brow, so they do not
+  follow brow movement. Regenerate the head plate without eye-socket shading, or supply it as a separate part.
+- Neck/body seam: at 5 s the chin overlaps the chest with a visible orange wedge on the neck. Regenerate the body
+  with a neck stub that extends higher behind the chin, with a flat top edge.
+
+Manual fixes (all in `chars/fox-parts/cut-parts.mjs`): mouth flick trim, interior outline erosion, interior bbox
+fill, 3 px magenta despill, a 16x8 `hair_front` placeholder, layout overrides for `body` and `mouth_inner`.
+
+Not verified: wide-open mouth frames, blink and laugh expression frames, audio sync by ear (only decoded), any frame
+other than the four sampled.
