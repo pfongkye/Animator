@@ -1,0 +1,11 @@
+import { mcp } from '../../lib/mcp-client.mjs';
+import fs from 'node:fs';
+const roles = ['face','eye_L','eye_R','iris_L','iris_R','brow_L','brow_R','nose','mouth','mouth_open','hair_front','hair_back','body','arm_L','arm_R'];
+const layers = roles.map((r) => ({ path: `chars/pip/layers/${r}.png` }));
+const c = mcp('node', ['node_modules/@ikijs/mcp/dist/cli.js']);
+await c.init();
+const show = (r) => console.log(JSON.stringify(r.result?.structuredContent ?? r.result?.content?.map((x) => x.text) ?? r.error, null, 1).slice(0, 3000));
+console.log('--- measure_layers'); show(await c.call('measure_layers', { layers }));
+console.log('--- auto_rig_from_layers'); fs.mkdirSync('chars/pip/out', { recursive: true });
+show(await c.call('auto_rig_from_layers', { layers, outputPath: 'chars/pip/out/pip.iki', quantizeColors: 256 }));
+c.close();
