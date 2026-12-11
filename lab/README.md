@@ -14,6 +14,7 @@ Results and conclusions are in [FINDINGS.md](FINDINGS.md). Rendered clips are in
 | `spikes/audio/` | Kokoro text-to-speech script |
 | `chars/pip/` | Synthetic test character: SVG parts, PSD builder, Iki and Rigby2D rigging scripts |
 | `chars/fox/` | The fox from `assets/`: landmarks, cut arguments, jaw patch, hand-drawn open mouth |
+| `chars/fox-parts/` | The fox cut from the parts sheet `assets/image_2d6cf6ec.jpg`: cut script, layers, `.iki` rig, contact sheets, talking clip `clips/fox-parts-iki.mp4` |
 | `clips/` | Output videos |
 
 ## Setup (what the scripts expect)
