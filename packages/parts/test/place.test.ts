@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { computeLayout, HEAD_TO_BODY_RATIO, MOUTH_WIDTH_SCALE, readPartSizes, type Landmarks, type PartSizes } from '../src/place.js';
+import { computeLayout, HAIR_FRONT_HEAD_RATIO, HAIR_FRONT_OVERLAP, HEAD_TO_BODY_RATIO, MOUTH_WIDTH_SCALE, readPartSizes, type Landmarks, type PartSizes } from '../src/place.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const FOX = path.join(ROOT, 'lab/chars');
@@ -149,10 +149,24 @@ describe('computeLayout on the fox', () => {
     expect(warnings).toEqual([]);
   });
 
-  it('criterion 5: hair_front top is at or below the skull top', () => {
+  it('criterion 5: the hair_front base rests on the face plate crown, overlapping HAIR_FRONT_OVERLAP px', () => {
     const { layout: l } = computeLayout(sizes, landmarks);
-    const hair = sizes.hair_front!;
+    const hair = sizes.hair_front!, face = sizes.face!;
+    expect(l.hair_front.w).toBe(Math.round(HAIR_FRONT_HEAD_RATIO * l.face.w));
     const h = (l.hair_front.w * hair.height) / hair.width;
+    const faceH = (l.face.w * face.height) / face.width;
+    const crown = l.face.cy - faceH / 2 + face.crownY! * faceH;
+    const base = l.hair_front.cy - h / 2 + hair.baseY! * h;
+    expect(base - crown).toBeGreaterThanOrEqual(HAIR_FRONT_OVERLAP - 1);
+    expect(base - crown).toBeLessThanOrEqual(HAIR_FRONT_OVERLAP + 1);
+    // Round 6 measure: crown at y 367, base of the skull-top rule at y 359, a gap of 8 px.
+    expect(Math.round(crown)).toBe(367);
+  });
+
+  it('criterion 5: hair_front falls back to the skull-top rule without crown and base rows', () => {
+    const bare: PartSizes = { ...sizes, face: { ...sizes.face!, crownY: undefined }, hair_front: { ...sizes.hair_front!, baseY: undefined } };
+    const { layout: l } = computeLayout(bare, landmarks);
+    const h = (l.hair_front.w * sizes.hair_front!.height) / sizes.hair_front!.width;
     expect(l.hair_front.cy - h / 2).toBeGreaterThanOrEqual(Math.min(...ys(lm.skull)) - 0.5);
   });
 

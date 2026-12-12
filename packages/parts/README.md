@@ -127,7 +127,15 @@ fixPart(part, failures); // { image, dx, dy, fixes }
 npx parts check-composed <layers-dir>
 ```
 
-Reads `lip_upper.png`, `preview.png` and `nose.png` (when present) from the output of Iki `compose_layers_from_parts`. Rule `lip-ticks`: thin vertical ticks above the lip line, drawn by Iki's closed-mouth redraw. Prints the measure and the limit (1 %, chosen) on pass and on fail. Exit 0: under the limit. Exit 1: over it, a file is missing, `lip_upper.png` is empty, or `preview.png` has another size than `lip_upper.png`. Exit 2: bad usage.
+Reads `lip_upper.png`, `preview.png` and `nose.png` (when present) from the output of Iki `compose_layers_from_parts`. Rule `lip-ticks`: thin vertical ticks above the lip line, drawn by Iki's closed-mouth redraw. Prints the measure and the limit (1 %, chosen) on pass and on fail. Rule `chin-v` (when `face.png`, `lip_upper.png` and `lip_lower.png` exist): orange face pixels under the upper lip line, limit 10 px (chosen). Exit 1 when either rule fails. Exit 0: under the limit. Exit 1: over it, a file is missing, `lip_upper.png` is empty, or `preview.png` has another size than `lip_upper.png`. Exit 2: bad usage.
+
+## Fix chin
+
+```
+npx parts fix-chin <parts-dir> <layout.json>
+```
+
+Run after `parts place`. Paints the orange V of `face.png` under the lip line cream (rule `chin-v`, see specs/M1-part-fixes.md) and rewrites `face.png`. Prints the number of pixels changed. A second run changes 0 px. Exit 1 on a missing file or layout role, 2 on bad usage.
 
 ## Place
 
@@ -144,7 +152,7 @@ Rules (specs/M1-placement.md):
 - Each part takes the centre and width of its landmark box. `face` uses the skull polygon. Irises use the iris ellipse (`w` = 2 rx). `lash_L` and `lash_R` copy `eye_L` and `eye_R`, because Iki refuses a different frame.
 - `mouth_inner` uses `mouth_keyed.png`: width 0.85 times the box width (`MOUTH_WIDTH_SCALE`, chosen: largest width under the `lip-ticks` limit on the fox), part top at the box top. `nose` keeps the box width and its part bottom (the end of its vertical line) is on the middle of the mouth lip line at the centre column. `MOUTH_WIDTH_SCALE` 0.85 and the green thresholds of the lip line search (g above 200, 100 above r and b) are fitted to the fox mouth and apply to every character. Check `lip-ticks` after composing another character and pass `boxCentred` to opt out. Without a lip line in the mouth part, the nose is centred on its box and a warning is written. The API option `boxCentred` restores box centres and full width (rounds 4 and 5).
 - `body` width is head width / 0.7 (`HEAD_TO_BODY_RATIO`, chosen). Waist-up body: bottom at the canvas bottom. `--full-body`: the part keeps its height and its top is at `neckTopY`.
-- `hair_front` keeps the width of its landmark polygon unless its top would rise above the skull top. Then the width shrinks, aspect kept, until the top is at the skull top. For the fox: polygon width 180, placed width 88 (round 5 hand value: 130).
+- `hair_front` has width 0.2 of the head width (`HAIR_FRONT_HEAD_RATIO`, chosen: 127 for the fox, round 5 hand value 130). Its base (last opaque row of the centre column) is 4 px (`HAIR_FRONT_OVERLAP`, chosen) under the first opaque row of the centre column of `face.png`, so the tuft sits on the head plate. Without those rows, or with `boxCentred`, the width shrinks (aspect kept) until the top is at the skull top.
 - A missing landmark or part file gives a warning and no entry for that role.
 
 ```ts
