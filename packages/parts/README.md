@@ -98,7 +98,7 @@ npx parts fix <parts-dir>
 
 | Rule | Label | Fix |
 | --- | --- | --- |
-| `mouth-corners` | mouth_keyed | `trim-mouth-flicks`: clears a `FLICK_W` (14 px) strip at each mouth end, then drops pieces under 15 px. |
+| `mouth-corners` | mouth_keyed | `trim-mouth-flicks`: clears a `FLICK_W` (14 px) strip at each mouth end, then drops pieces under 15 px. The four `FLICK_` sizes are multiplied by max(sheet scale, opaque width / `FLICK_REF_WIDTH` (275 px)). Redrawn fox mouth: 9.6 -> 3.6 %. |
 | `interior-no-outline` | mouth_interior | `clean-mouth-interior`: erodes 7 px, regrows the colours, fills the bbox, copies 14 rows above the top. |
 
 3. Despills every part except `mouth_interior`: within `EDGE_BAND` (3 px) of the part edge, where min(R, B) > G, R and B drop by the difference. Pixels further in are never changed. It needs no failure.

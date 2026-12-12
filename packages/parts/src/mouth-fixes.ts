@@ -6,6 +6,8 @@ export const EDGE_BAND = 3;
 export const CROP_PAD = 2;
 /** mouth_keyed: width of the strip cleared at each end of the mouth outline, in px. */
 export const FLICK_W = 14;
+/** mouth_keyed: outline width the four FLICK_ sizes are tuned for, in px. Sheet 1 mouth is 275 px wide. Wider mouths scale the FLICK_ sizes by width over this. */
+export const FLICK_REF_WIDTH = 275;
 /** mouth_keyed: length of the corner arm cleared near the top, in px. */
 export const FLICK_ARM = 32;
 /** mouth_keyed: height of the corner arm band, in px. */
@@ -46,9 +48,18 @@ export function dropSpecks(p: Canvas, minPx: number): void {
   }
 }
 
-/** Clears the hook flicks at the corners of mouth_keyed (hand-cut fix 1 of lab/chars/fox-parts/cut-parts.mjs). */
+/**
+ * Clears the hook flicks at the corners of mouth_keyed (hand-cut fix 1 of lab/chars/fox-parts/cut-parts.mjs).
+ * The four FLICK_ sizes are multiplied by the larger of the sheet scale and the mouth outline width over FLICK_REF_WIDTH.
+ */
 export function trimFlicks(p: Canvas, k: number): void {
-  const flickW = scaled(FLICK_W, k), arm = scaled(FLICK_ARM, k), armTop = scaled(FLICK_TOP, k), span = scaled(FLICK_SPAN, k);
+  let ox0 = p.w, ox1 = -1;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    if (p.rgba[(y * p.w + x) * 4 + 3] > 128) { ox0 = Math.min(ox0, x); ox1 = Math.max(ox1, x); }
+  }
+  if (ox1 < 0) return;
+  const m = Math.max(k, (ox1 - ox0 + 1) / FLICK_REF_WIDTH);
+  const flickW = scaled(FLICK_W, m), arm = scaled(FLICK_ARM, m), armTop = scaled(FLICK_TOP, m), span = scaled(FLICK_SPAN, m);
   let x0 = p.w, x1 = 0, top = p.h;
   for (let y = 0; y < p.h && y < top + span; y++) for (let x = 0; x < p.w; x++) {
     if (p.rgba[(y * p.w + x) * 4 + 3] > 128) { top = Math.min(top, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
