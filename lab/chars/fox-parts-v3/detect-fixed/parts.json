@@ -1,0 +1,13 @@
+[
+  {
+    "id": "mouth_keyed",
+    "bbox": {
+      "x": 210,
+      "y": 380,
+      "width": 603,
+      "height": 306
+    },
+    "label": "mouth_keyed",
+    "confidence": 1
+  }
+]

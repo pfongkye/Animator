@@ -245,3 +245,7 @@ Parts to regenerate in Gemini:
 Not verified: the clip's wide-open mouth frames individually, blink, laugh and smile expression frames in the clip,
 audio sync by ear (only decoded), any clip frame other than the six listed, the turn poses `turn-m30` and `turn-p30`
 at full size (only seen in the small contact sheet), whether `FIX_FLICKS` and `FIX_INTERIOR` still help on this sheet.
+
+## Redrawn open mouth at w 256 (fox-parts-v3)
+
+`assets/image_44c08d26.png` detects as mouth_keyed. At mouth_inner w 256, measure_layers reports only hair_back missing. lip_lower green left is gone: edge-green pixels 46 (v2) -> 0. Criterion 7 of specs/M1-placement.md is met for the fox with no change to the placement rule. The part still fails mouth-corners (9.6 %, limit 5) and `parts fix` does not reduce it. Ticks remain at both corners in the crop. See lab/chars/fox-parts-v3/place-output.txt.

@@ -40,3 +40,7 @@ C. Keep w 256 and accept one new measure_layers warning. Criterion 7 stays faile
 ## Recommendation
 
 Option B for the character. Option A as the interim rule if the user wants criterion 7 to pass now: set `mouth_inner.w = min(landmark box width, 168)`, reword criteria 2, 3 and 7, and regenerate the layouts.
+
+## Update: redrawn mouth (fox-parts-v3)
+
+The redrawn `assets/image_44c08d26.png` at w 256 gives no lip_lower green left (edge-green pixels 46 -> 0). Option B worked. Criterion 7 of specs/M1-placement.md is met for the fox. Numbers and crops: lab/chars/fox-parts-v3/.
