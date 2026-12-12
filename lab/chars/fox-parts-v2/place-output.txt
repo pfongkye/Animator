@@ -40,7 +40,7 @@ lips: opening 73 px wide, 32 px tall at its centre under a 3 px line — no slit
 
 - hair_back: missing — without it the silhouette is flat behind the face.
 
-## measure_layers, generated layout
+## measure_layers, generated layout (after the iris change)
 
 # layers  (/projects/sandbox/animation-lab/tmp/place-v2-layers)
 
@@ -52,8 +52,8 @@ eye_L         128x91      670,529        661,530       484/525/606/366
 eye_R         129x91      430,526        438,527       481/528/366/605
 face          636x639     550,541        550,552       222/239/232/232
 hair_front    88x67       550,330        550,325       297/736/506/506
-iris_L        68x68       661,531        661,530       497/535/627/405
-iris_R        62x62       442,535        442,534       504/534/411/627
+iris_L        68x68       662,530        662,529       496/536/628/404
+iris_R        62x62       438,527        438,526       496/542/407/631
 lash_L        125x47      671,507        673,504       484/569/609/366
 lash_R        126x47      429,504        426,501       481/572/366/608
 lash_lower_L  109x45      661,552        659,556       530/525/607/384
@@ -70,13 +70,12 @@ lips: opening 242 px wide, 106 px tall at its centre under a 9 px line — no sl
 # checks
 
 - lip_lower: green left (key green: g over r and b by more than 40 in an opaque pixel, or by more than 16 at the pixel's alpha on the opening's edge) — it shows as a green fringe on the lips. Recompose from mouth_keyed.png + mouth_interior.png (free); if it persists, regenerate mouth_keyed.png with the green only inside the opening. Billed.
-- iris_R: sits (3.1, 7.5) px from the white's centre of mass — retune layout.iris_R.cx/cy. The sclera's bbox centre is NOT its visual centre when the lash flick stretches the box.
 - hair_back: missing — without it the silhouette is flat behind the face.
 
 ## Result
 
 Round 5 reports 1 check: hair_back missing.
-Generated layout reports 3 checks: hair_back missing (same as round 5), and 2 new ones.
-- lip_lower: green left. Measured. mouth_keyed.png is placed at w 256 (landmark mouth box width). Round 5 composed the lip set at the Iki default (opening 73 px wide) and reported no green.
-- iris_R: sits (3.1, 7.5) px from the white's centre of mass. Measured. The iris is placed at its landmark centre (442, 535). The eye white centre of mass is (438, 527).
-Criterion 7 does not pass: 2 warnings that rounds 4 and 5 did not report.
+Generated layout reports 2 checks: hair_back missing (same as round 5), and lip_lower green left.
+- iris_R sits-from-white warning: gone. Irises are placed at the eye white centre of mass: iris_L (662, 530), iris_R (438, 527). measure_layers: iris_L bbox 662,530 vs eye_L mass 661,530. iris_R bbox 438,527 vs eye_R mass 438,527.
+- lip_lower: green left. Measured. mouth_keyed.png (268x160) is placed at w 256 (landmark mouth box width). The warning appears from mouth_inner w 176 up and is absent at w 168 and below. See mouth-investigation.md and mouth-widths/.
+Criterion 7 does not pass: 1 warning that rounds 4 and 5 did not report. It waits for a user decision on the mouth width rule.
