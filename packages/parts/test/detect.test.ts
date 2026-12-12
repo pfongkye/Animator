@@ -98,6 +98,26 @@ describe('hand-cut parts', () => {
   });
 });
 
+describe('sheet resolution', () => {
+  // Same sheet resampled. Boxes are the detections at 1024 scaled by the resize factor.
+  for (const [name, sheet, options] of [['sheet 1', SHEET1, SHEET1_OPTIONS], ['sheet 2', SHEET2, {}]] as const) {
+    for (const size of [512, 1536]) {
+      it(`${name} at ${size} px: same labels, boxes within IoU 0.8 of the 1024 boxes`, async () => {
+        const base = await detectParts(sheet, options);
+        const { data, info } = await sharp(sheet).removeAlpha().resize(size, size).raw().toBuffer({ resolveWithObject: true });
+        const k = size / 1024;
+        const parts = await detectParts({ data, width: info.width, height: info.height, channels: 3 }, options);
+        expect(parts.map((p) => p.label).sort()).toEqual(base.map((p) => p.label).sort());
+        for (const b of base) {
+          const box: Box = [b.bbox.x * k, b.bbox.y * k, b.bbox.width * k, b.bbox.height * k];
+          const q = parts.filter((p) => p.label === b.label).sort((a, c) => iou(box, c.bbox) - iou(box, a.bbox))[0];
+          expect(iou(box, q.bbox), `${b.id} IoU`).toBeGreaterThanOrEqual(0.8);
+        }
+      });
+    }
+  }
+});
+
 describe('permuted sheet', () => {
   it('gives the same labels and the same crop pixels', async () => {
     const base = await detectPartsWithCrops(SHEET1);
@@ -120,7 +140,8 @@ describe('permuted sheet', () => {
       cx += crop.width + 40;
       rowH = Math.max(rowH, crop.height);
     }
-    const perm = await detectPartsWithCrops(sheet);
+    // The sheet is bigger but the parts keep their size, so the sheet scale is set by hand.
+    const perm = await detectPartsWithCrops(sheet, { scale: 1 });
     expect(perm.parts.map((p) => p.label).sort()).toEqual(base.parts.map((p) => p.label).sort());
     for (const part of base.parts) {
       const q = perm.parts.find((p) => p.label === part.label)!;
@@ -156,7 +177,7 @@ describe('edge cases', () => {
   it('components under minArea are dropped', async () => {
     const img = magenta(100, 100);
     for (let y = 40; y < 43; y++) for (let x = 40; x < 43; x++) img.data[(y * 100 + x) * 3 + 1] = 200;
-    expect(await detectParts(img)).toEqual([]);
+    expect(await detectParts(img, { scale: 1 })).toEqual([]);
   });
 });
 
