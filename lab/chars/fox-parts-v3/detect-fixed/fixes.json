@@ -1,0 +1,9 @@
+[
+  {
+    "id": "mouth_keyed",
+    "fix": "trim-mouth-flicks",
+    "rule": "mouth-corners",
+    "before": 9.6,
+    "after": 9.6
+  }
+]

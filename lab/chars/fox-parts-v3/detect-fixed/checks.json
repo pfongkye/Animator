@@ -1,0 +1,16 @@
+[
+  {
+    "id": "mouth_keyed",
+    "label": "mouth_keyed",
+    "passed": false,
+    "failures": [
+      {
+        "rule": "mouth-corners",
+        "message": "mouth_keyed: mouth-corners: 9.6 % of mouth width past a corner measured, limit 5",
+        "measured": 9.6,
+        "limit": 5
+      }
+    ],
+    "needsRegeneration": true
+  }
+]
