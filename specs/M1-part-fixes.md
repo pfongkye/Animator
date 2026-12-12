@@ -1,0 +1,46 @@
+# M1: Automatic part fixes
+
+Stage 2, step 3. See [docs/plan.md](../docs/plan.md). Depends on [M1-part-checks.md](M1-part-checks.md) and [M1-part-detection.md](M1-part-detection.md).
+
+## Problem
+
+Rounds 4 and 5 fixed parts by hand in `lab/chars/fox-parts/cut-parts.mjs` and `lab/chars/fox-parts-v2/cut-parts.mjs`:
+
+- Mouth corner hook flicks (sheet 1): a strip `FLICK_W` px wide was cleared at each end of the mouth outline.
+- Mouth interior outline (sheet 1): the interior was eroded and its colours grown back out.
+- Magenta despill: limited to a 3 px edge band, because despill everywhere turned the pink tongue orange. Skipped for `mouth_interior`.
+- Body cut exclusion (sheet 2): a hand-coded 140x33 px rectangle. `packages/parts` no longer needs it, because it uses connected components.
+- `hair_front` placeholder (round 4): a 16x8 px patch of crown orange, because Iki's composer rejects an empty `hair_front.png`. Round 5 has a real tuft.
+
+Two fixes exist in `packages/parts` as opt-in flags: `trimMouthFlicks` (`--trim-mouth-flicks`) and `cleanMouthInterior` (`--clean-mouth-interior`). Nothing decides when to apply them. Known defect: on sheet 1 the cleaned `mouth_interior` fails `edge-touch` with 201 px, because the fill reaches the crop edge.
+
+## Scope
+
+- A function `fixPart(part, failures)` in `packages/parts`, and a CLI `parts fix <parts-dir>`.
+- Input: the output folder of `parts detect` and its `checks.json`.
+- A fix runs only for a part with a failure whose rule code has a fix in the table. Without a failure, no pixel changes.
+
+| Rule code | Fix |
+|---|---|
+| `mouth-corners` | Trim mouth flicks. |
+| `outline-closed` on `mouth_interior` (sheet 1 leftover outline) | Clean mouth interior. |
+
+- Magenta despill runs on every part that has magenta pixels in the 3 px edge band. It is skipped for `mouth_interior`. It does not depend on a failure.
+- After fixing, `parts fix` runs the checks again and rewrites `checks.json`. It writes `fixes.json`: one entry per fixed part, with `id`, `fix`, `rule`, `before` and `after` (measured values).
+- A part that still fails after the fix is marked `"needsRegeneration": true` in `checks.json`. Step 5 reads that mark.
+- A part with a failure that has no fix is also marked `needsRegeneration`. The fox body is one: `edge-touch` measures 285 px on sheet 1 and 606 px on sheet 2, because it runs off the bottom of the sheet. A pixel operation cannot recover missing art.
+- Recommended behaviour for the fox body: keep `edge-touch` as a real failure and regenerate the part in step 5. Do not exempt it. The repository owner has not confirmed this.
+- `hair_front` placeholder: out of scope. Missing parts are a step 5 case.
+- Out of scope: regenerating parts, placement, any fix not in the table.
+
+## Acceptance criteria
+
+1. On sheet 1 (`assets/image_2d6cf6ec.jpg`), `parts detect` without `--trim-mouth-flicks` then `parts fix` reports `mouth-corners` at 11.1 % before the fix and passes it after. `fixes.json` has one entry for `mouth-1` with `fix` `trim-mouth-flicks`.
+2. On sheet 1, `mouth_interior` after the fix passes `outline-closed` and `edge-touch` (0 px). The fill no longer reaches the crop edge. This closes the 201 px defect.
+3. On sheet 2 (`assets/image_fa0f2925.jpg`), `parts fix` changes no pixel of any part except through despill, and `fixes.json` lists no `trim-mouth-flicks` or `clean-mouth-interior` entry.
+4. Despill changes only pixels within 3 px of the part edge. A test compares the pink tongue pixels of `mouth_interior` before and after: they are identical.
+5. On both sheets, the fox body has `needsRegeneration: true` and the `edge-touch` failure is still listed with its measured pixels (285 on sheet 1, 606 on sheet 2).
+6. A part that passes all rules is byte-identical before and after `parts fix`, apart from despill on parts with edge magenta.
+7. `parts fix` exits 0 when no part has `needsRegeneration`, 1 when any has, 2 on bad usage. `checks.json` and `fixes.json` are written in every case.
+8. Fix constants (`FLICK_W`, despill band 3 px) are named constants in `packages/parts/src`, not inline numbers.
+9. Unit tests cover criteria 1-7 and run in under 30 seconds with `npm test` in `packages/parts`.
