@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import type { Label } from '../labels.js';
 import { classify, type Features } from './classify.js';
+import { EDGE_BAND, CROP_PAD, scaled, trimFlicks, dropSpecks, cleanInterior, trimAndPad, type Canvas } from './mouth-fixes.js';
 import type { DetectOptions, DetectResult, DetectedPart, ImageInput, PartCrop, RawImage } from './types.js';
 
 // Alpha ramp from distance to the background color. JPEG noise sits below LO, real art above HI.
@@ -8,9 +9,7 @@ import type { DetectOptions, DetectResult, DetectedPart, ImageInput, PartCrop, R
 const LO = 60;
 const HI = 200;
 const MASK_ALPHA = 0.5; // pixels at or above this alpha seed components
-const BAND = 3; // despill only within this many px of the background
 const OWN_RADIUS = 2; // fringe pixels this close to a part's mask belong to it
-const PAD = 2;
 /** Side length of the sheets the px constants and classifier rules were tuned on. */
 export const REFERENCE_SIZE = 1024;
 
@@ -18,7 +17,6 @@ export const REFERENCE_SIZE = 1024;
 export function sheetScale(width: number, height: number): number {
   return Math.sqrt(width * height) / REFERENCE_SIZE;
 }
-const scaled = (px: number, k: number) => Math.max(1, Math.round(px * k));
 
 async function load(input: ImageInput): Promise<RawImage> {
   if (typeof input === 'object' && !(input instanceof Uint8Array)) return input;
@@ -118,81 +116,6 @@ function mergeComponents(comps: Component[], gap: number, maxRatio: number, W: n
   return [...groups.values()];
 }
 
-interface Canvas { rgba: Uint8Array; w: number; h: number; x0: number; y0: number }
-
-function dropSpecks(p: Canvas, minPx: number): void {
-  const { rgba, w, h } = p;
-  const mask = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) mask[i] = rgba[i * 4 + 3] >= 128 ? 1 : 0;
-  for (const c of components(mask, w, h)) if (c.pixels.length < minPx) for (const i of c.pixels) rgba[i * 4 + 3] = 0;
-}
-
-// Hand-cut fix 1 of lab/chars/fox-parts/cut-parts.mjs, with its default values.
-const FLICK_W0 = 14, FLICK_ARM0 = 32, FLICK_TOP0 = 14;
-function trimFlicks(p: Canvas, k: number): void {
-  const FLICK_W = scaled(FLICK_W0, k), FLICK_ARM = scaled(FLICK_ARM0, k), FLICK_TOP = scaled(FLICK_TOP0, k), SPAN = scaled(40, k);
-  let x0 = p.w, x1 = 0, top = p.h;
-  for (let y = 0; y < p.h && y < top + SPAN; y++) for (let x = 0; x < p.w; x++) {
-    if (p.rgba[(y * p.w + x) * 4 + 3] > 128) { top = Math.min(top, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
-  }
-  for (let y = top; y < top + SPAN && y < p.h; y++) for (let x = 0; x < p.w; x++) {
-    const dl = x - x0, dr = x1 - x;
-    if (Math.min(dl, dr) < FLICK_W || (Math.min(dl, dr) < FLICK_ARM && y - top < FLICK_TOP)) p.rgba[(y * p.w + x) * 4 + 3] = 0;
-  }
-}
-
-
-// Hand-cut fixes 2 to 4 of lab/chars/fox-parts/cut-parts.mjs, with its default values (ERODE 7, PAD_TOP 14).
-const ERODE0 = 7, PAD_TOP0 = 14;
-function cleanInterior(p: Canvas, k: number): void {
-  const ERODE = scaled(ERODE0, k), PAD_TOP = scaled(PAD_TOP0, k);
-  const { rgba, w, h } = p, n = w * h;
-  let solid = new Uint8Array(n);
-  for (let i = 0; i < n; i++) solid[i] = rgba[i * 4 + 3] > 128 ? 1 : 0;
-  const orig = solid.slice();
-  for (let it = 0; it < ERODE; it++) {
-    const nx = solid.slice();
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      if (solid[i] && !(solid[i - 1] && solid[i + 1] && solid[i - w] && solid[i + w])) nx[i] = 0;
-    }
-    solid = nx;
-  }
-  for (let it = 0; it < ERODE + 3; it++) {
-    const nx = solid.slice(), add: [number, number][] = [];
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      if (solid[i]) continue;
-      const nb = [i - 1, i + 1, i - w, i + w].filter((j) => solid[j]);
-      if (nb.length) add.push([i, nb[0]]);
-    }
-    for (const [i, j] of add) { for (let k = 0; k < 3; k++) rgba[i * 4 + k] = rgba[j * 4 + k]; nx[i] = 1; }
-    solid = nx;
-  }
-  let bx0 = w, by0 = h, bx1 = 0, by1 = 0;
-  for (let i = 0; i < n; i++) if (orig[i]) {
-    const x = i % w, y = (i / w) | 0;
-    bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y);
-  }
-  for (let it = 0; it < Math.max(w, h); it++) {
-    const add: [number, number][] = [];
-    for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) {
-      const i = y * w + x;
-      if (solid[i]) continue;
-      const j = [x > bx0 ? i - 1 : -1, x < bx1 ? i + 1 : -1, y > by0 ? i - w : -1, y < by1 ? i + w : -1].find((k) => k >= 0 && solid[k]);
-      if (j !== undefined) add.push([i, j]);
-    }
-    if (!add.length) break;
-    for (const [i, j] of add) { for (let k = 0; k < 3; k++) rgba[i * 4 + k] = rgba[j * 4 + k]; solid[i] = 1; }
-  }
-  for (let i = 0; i < n; i++) rgba[i * 4 + 3] = solid[i] ? 255 : 0;
-  for (let x = bx0; x <= bx1; x++) for (let j = 1; j <= PAD_TOP; j++) {
-    if (by0 - j < 0) break;
-    const d = ((by0 - j) * w + x) * 4, s = (by0 * w + x) * 4;
-    for (let c = 0; c < 4; c++) rgba[d + c] = rgba[s + c];
-  }
-}
-
 /** Finds the parts on a sheet and cuts one transparent crop per part. */
 export async function detectPartsWithCrops(input: ImageInput, options: DetectOptions = {}): Promise<DetectResult> {
   const img = await load(input);
@@ -202,7 +125,7 @@ export async function detectPartsWithCrops(input: ImageInput, options: DetectOpt
   const minArea = options.minArea ?? Math.max(1, Math.round(40 * k * k));
   const mergeGap = options.mergeGap ?? scaled(20, k);
   const mergeRatio = options.mergeMaxAreaRatio ?? 0.25;
-  const band = scaled(BAND, k), ownRadius = scaled(OWN_RADIUS, k), pad = scaled(PAD, k);
+  const band = scaled(EDGE_BAND, k), ownRadius = scaled(OWN_RADIUS, k), pad = scaled(CROP_PAD, k);
   const bg = options.background ?? estimateBackground(img);
 
   // Alpha per pixel.
@@ -302,27 +225,17 @@ export async function detectPartsWithCrops(input: ImageInput, options: DetectOpt
       dropSpecks(canvas, Math.max(1, Math.round(15 * k * k)));
     }
 
-    if (label === 'mouth_interior' && options.cleanMouthInterior) cleanInterior(canvas, k);
+    let cut: Canvas = canvas;
+    if (label === 'mouth_interior' && options.cleanMouthInterior) cut = cleanInterior(canvas, k);
 
-    // Trim to alpha > 8, then pad.
-    let tx0 = w, ty0 = h, tx1 = -1, ty1 = -1;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (rgba[(y * w + x) * 4 + 3] > 8) {
-      if (x < tx0) tx0 = x; if (x > tx1) tx1 = x; if (y < ty0) ty0 = y; if (y > ty1) ty1 = y;
-    }
-    if (tx1 < 0) continue;
-    const ox0 = Math.max(0, tx0 - pad), oy0 = Math.max(0, ty0 - pad);
-    const ox1 = Math.min(w, tx1 + 1 + pad), oy1 = Math.min(h, ty1 + 1 + pad);
-    const ow = ox1 - ox0, oh = oy1 - oy0;
-    const out = new Uint8Array(ow * oh * 4);
-    for (let y = 0; y < oh; y++) {
-      const s = ((y + oy0) * w + ox0) * 4;
-      out.set(rgba.subarray(s, s + ow * 4), y * ow * 4);
-    }
+    // Trim to alpha > 8, then pad. The crop may reach past the sheet edge when a fix added rows.
+    const t = trimAndPad(cut, pad);
+    if (!t) continue;
     items.push({
       label, confidence,
-      x: cx0 + ox0, y: cy0 + oy0,
-      part: { rgba: out, width: ow, height: oh },
-      bbox: { x: cx0 + ox0, y: cy0 + oy0, width: ow, height: oh },
+      x: t.x, y: t.y,
+      part: { rgba: t.rgba, width: t.width, height: t.height },
+      bbox: { x: t.x, y: t.y, width: t.width, height: t.height },
     });
   }
 

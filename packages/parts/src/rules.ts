@@ -1,7 +1,15 @@
 import type { Label } from '../labels.js';
+import { EDGE_BAND } from './mouth-fixes.js';
+
+/**
+ * interior-no-outline: most dark pixels in the edge band of mouth_interior, in percent. Chosen: 75.
+ * The cavity fill itself has luminance 60 to 90, so it counts as dark. Measured: sheet 2 42.5, sheet 1 99.5 before
+ * the clean fix and 55.6 after. The first chosen value, 5, failed sheet 2.
+ */
+export const INTERIOR_OUTLINE_MAX = 75;
 
 /** Codes of the Iki part rules. They are stable: later steps match on them. */
-export const RULE_CODES = ['outline-closed', 'mouth-green-flat', 'mouth-corners', 'edge-touch', 'iris-centred'] as const;
+export const RULE_CODES = ['outline-closed', 'mouth-green-flat', 'mouth-corners', 'edge-touch', 'iris-centred', 'interior-no-outline'] as const;
 export type RuleCode = (typeof RULE_CODES)[number];
 
 export interface Rules {
@@ -23,6 +31,10 @@ export interface Rules {
   maxEdgePixels: number;
   /** iris-centred: most the iris centroid may be off the eye-white centroid, in percent of the eye-white width. */
   irisOffsetPercent: number;
+  /** interior-no-outline: width of the edge band, in px. */
+  edgeBand: number;
+  /** interior-no-outline: most opaque pixels of the edge band that may be darker than outlineLuminance, in percent. */
+  interiorOutlinePercent: number;
   /** Labels each rule applies to. */
   applies: Record<RuleCode, readonly Label[]>;
 }
@@ -41,6 +53,8 @@ export const DEFAULT_RULES: Rules = {
   mouthCornerOverhangPercent: 5,
   maxEdgePixels: 0,
   irisOffsetPercent: 10,
+  edgeBand: EDGE_BAND,
+  interiorOutlinePercent: INTERIOR_OUTLINE_MAX,
   applies: {
     // Parts drawn with a closed dark outline. hair_front, body and mouth_interior have an open or no outline.
     // eyewhite is left out: its lid line ends in a light tip at the tear duct, so it is open by design.
@@ -50,5 +64,7 @@ export const DEFAULT_RULES: Rules = {
     'mouth-corners': ['mouth_keyed'],
     'edge-touch': ALL_LABELS,
     'iris-centred': ['iris'],
+    // Iki: the interior has no lips and no outline of any colour.
+    'interior-no-outline': ['mouth_interior'],
   },
 };

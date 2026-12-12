@@ -74,6 +74,7 @@ Message form: `mouth_keyed: mouth-green-flat: 52 per channel measured, limit 24`
 | `mouth-green-flat` | mouth_keyed | Largest per-channel difference from #00FF00 over the core pixels. | 24 |
 | `mouth-corners` | mouth_keyed | Opaque pixels left of the fill's leftmost pixel or right of its rightmost, as a share of the fill width. The fill is the largest non-outline region, so the outline end is inside the allowance. | 5 % |
 | `edge-touch` | every label | Opaque pixels (alpha 128 or more) on the crop edge. Detect crops carry a 2 px pad, so a hit means the part runs off the sheet. | 0 pixels |
+| `interior-no-outline` | mouth_interior | Opaque pixels within 3 px of a transparent pixel or the crop edge (the edge band). Share of them with luminance under 90. The cavity fill has luminance 60 to 90 and counts too. Measured: sheet 1 99.5 % (55.6 % after `parts fix`), sheet 2 42.5 %. | 75 % (chosen) |
 | `iris-centred` | iris | Alpha-weighted centroids of the iris and eyewhite crops, each taken from its crop centre, then compared. The distance is a share of the eyewhite width. `checkDir` pairs the k-th iris with the k-th eyewhite. An iris with no eyewhite is not checked. | 10 % |
 
 Choices the spec left open:
@@ -82,6 +83,39 @@ Choices the spec left open:
 - Iris and eyewhite are separate crops, so the common frame is the crop centre. The composer anchors layers the same way.
 - On the fox, `body` fails `edge-touch` on both sheets (285 px on sheet 1, 606 px on sheet 2) because the body runs off the bottom of the sheet. Round 5 lists this as a part to regenerate.
 - Sheet 1 `mouth_keyed` fails `mouth-corners` (11.1 %) because of the hook flicks. It passes when detected with `--trim-mouth-flicks`.
+- Sheet 1 `mouth_interior` fails `interior-no-outline` (99.5 %) because of its leftover outline. It passes when detected with `--clean-mouth-interior`.
+
+## Fixes
+
+```
+npx parts fix <parts-dir>
+```
+
+`<parts-dir>` is the output of `parts detect`. `parts fix` changes the PNGs in place:
+
+1. Runs the checks.
+2. Applies a fix to a part only for a failure in this table. `src/fix.ts` holds it as `FIX_TABLE`.
+
+| Rule | Label | Fix |
+| --- | --- | --- |
+| `mouth-corners` | mouth_keyed | `trim-mouth-flicks`: clears a `FLICK_W` (14 px) strip at each mouth end, then drops pieces under 15 px. |
+| `interior-no-outline` | mouth_interior | `clean-mouth-interior`: erodes 7 px, regrows the colours, fills the bbox, copies 14 rows above the top. |
+
+3. Despills every part except `mouth_interior`: within `EDGE_BAND` (3 px) of the part edge, where min(R, B) > G, R and B drop by the difference. Pixels further in are never changed. It needs no failure.
+4. Runs the checks again and writes `checks.json` with `needsRegeneration` on every entry (true when the part still fails). Writes `fixes.json`: one entry per applied fix with `id`, `fix`, `rule`, `before` and `after`. Rewrites `parts.json` when a fix moved a crop.
+
+Exits 0 when no part has `needsRegeneration`, 1 when any has, 2 on bad arguments. `checks.json` and `fixes.json` are written on exit 0 and on exit 1.
+
+Measured on the fox, after `parts detect` without flags:
+- Sheet 1: `mouth_keyed` `mouth-corners` 11.1 -> 4.9. `mouth_interior` `interior-no-outline` 99.5 -> 55.6, `edge-touch` 0. `body` keeps `edge-touch` 285 and gets `needsRegeneration`.
+- Sheet 2: no fix runs and no PNG changes. `body` keeps `edge-touch` 606 and gets `needsRegeneration`.
+
+The fixes and their constants are in `src/mouth-fixes.ts`. `parts detect --trim-mouth-flicks --clean-mouth-interior` uses the same code.
+
+```ts
+import { fixPart, despill, fixDir } from './src/index.js';
+fixPart(part, failures); // { image, dx, dy, fixes }
+```
 
 ## Test
 

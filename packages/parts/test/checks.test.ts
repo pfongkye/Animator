@@ -5,7 +5,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Label } from '../labels.js';
-import { checkPart, type CheckablePart, type PartImage } from '../src/checks.js';
+import { checkPart, edgeBandMask, type CheckablePart, type PartImage } from '../src/checks.js';
 import { checkDir } from '../src/check-dir.js';
 import { detectPartsWithCrops } from '../src/detect.js';
 import { writeResult } from '../src/crops.js';
@@ -74,6 +74,13 @@ const FIXTURES: Record<RuleCode, () => CheckablePart> = {
     c.rgba.set([30, 20, 20, 255], 0);
     return c;
   },
+  // Paints a black outline over the 3 px edge band of the mouth interior.
+  'interior-no-outline': () => {
+    const c = copy(crops.get('mouth_interior')!);
+    const band = edgeBandMask(c, DEFAULT_RULES.edgeBand);
+    for (let i = 0; i < c.width * c.height; i++) if (band[i] && c.rgba[i * 4 + 3] >= 128) c.rgba.set([10, 10, 10, 255], i * 4);
+    return c;
+  },
   // Moves the iris 20% of the eye-white width to the left on its canvas.
   'iris-centred': () => {
     const eye = crops.get('eyewhite')!;
@@ -132,7 +139,7 @@ describe('criteria 2 to 4: one fixture per rule fails exactly that rule', () => 
   });
 
   it('each fixture passes when its edit is undone (the unedited part passes)', () => {
-    for (const id of ['face', 'mouth_keyed', 'nose']) expect(checkPart(crops.get(id)!).passed).toBe(true);
+    for (const id of ['face', 'mouth_keyed', 'nose', 'mouth_interior']) expect(checkPart(crops.get(id)!).passed).toBe(true);
     expect(checkPart({ ...crops.get('iris')!, eyewhite: crops.get('eyewhite') }).passed).toBe(true);
   });
 
