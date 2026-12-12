@@ -5,7 +5,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Label } from '../labels.js';
-import { checkPart, edgeBandMask, type CheckablePart, type PartImage } from '../src/checks.js';
+import { checkPart, edgeBandMask, measureRule, type CheckablePart, type PartImage } from '../src/checks.js';
 import { checkDir } from '../src/check-dir.js';
 import { detectPartsWithCrops } from '../src/detect.js';
 import { writeResult } from '../src/crops.js';
@@ -196,5 +196,16 @@ describe('criterion 5: CLI', () => {
   it('checkDir pairs the iris with the eyewhite', async () => {
     const checks = await checkDir(outDir);
     expect(checks.find((c) => c.id === 'iris')!.passed).toBe(true);
+  });
+});
+
+describe('lone full body (assets/image_d18bf56b.png)', () => {
+  it('is one part labelled body and passes edge-touch with 0 px', async () => {
+    const result = await detectPartsWithCrops(path.join(ROOT, 'assets/image_d18bf56b.png'));
+    expect(result.parts).toHaveLength(1);
+    expect(result.parts[0].label).toBe('body');
+    const part = { ...result.crops[0], label: result.parts[0].label };
+    expect(measureRule(part, 'edge-touch')).toBe(0);
+    expect(checkPart(part).passed).toBe(true);
   });
 });
