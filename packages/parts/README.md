@@ -120,3 +120,27 @@ fixPart(part, failures); // { image, dx, dy, fixes }
 ## Test
 
 `npm test` runs vitest in about 5 s. `npx tsc --noEmit` type-checks.
+
+## Place
+
+```
+npx parts place <parts-dir> <landmarks.json> <out-layout.json> [--full-body]
+```
+
+Reads the folder of `parts detect` and a landmarks file in the format of `lab/chars/fox/landmarks.json`. Writes `{ "layout": {...}, "warnings": [...] }`. `layout` is the `layout` argument of Iki's `compose_layers_from_parts`: per role `{src, cx, cy, w}` in canvas px (canvas 1100x1100). `warnings` is a list of `{role, message}`.
+
+Exit 0: no warning. Exit 1: any warning (`layout.json` is still written). Exit 2: bad usage.
+
+Rules (specs/M1-placement.md):
+
+- Each part takes the centre and width of its landmark box. `face` uses the skull polygon. Irises use the iris ellipse (`w` = 2 rx). `lash_L` and `lash_R` copy `eye_L` and `eye_R`, because Iki refuses a different frame.
+- `mouth_inner` uses `mouth_keyed.png` at the mouth box.
+- `body` width is head width / 0.7 (`HEAD_TO_BODY_RATIO`, chosen). Waist-up body: bottom at the canvas bottom. `--full-body`: the part keeps its height and its top is at `neckTopY`.
+- `hair_front` keeps the width of its landmark polygon unless its top would rise above the skull top. Then the width shrinks, aspect kept, until the top is at the skull top. For the fox: polygon width 180, placed width 88 (round 5 hand value: 130).
+- A missing landmark or part file gives a warning and no entry for that role.
+
+```ts
+import { computeLayout, readPartSizes } from './src/index.js';
+const { layout, warnings } = computeLayout(await readPartSizes('parts/'), landmarks);
+```
+
