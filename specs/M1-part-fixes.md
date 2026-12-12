@@ -33,7 +33,7 @@ Two fixes exist in `packages/parts` as opt-in flags: `trimMouthFlicks` (`--trim-
 - After fixing, `parts fix` runs the checks again and rewrites `checks.json`. It writes `fixes.json`: one entry per fixed part, with `id`, `fix`, `rule`, `before` and `after` (measured values).
 - A part that still fails after the fix is marked `"needsRegeneration": true` in `checks.json`. Step 5 reads that mark.
 - A part with a failure that has no fix is also marked `needsRegeneration`. The fox body is one: `edge-touch` measures 285 px on sheet 1 and 606 px on sheet 2, because it runs off the bottom of the sheet. A pixel operation cannot recover missing art.
-- Recommended behaviour for the fox body: keep `edge-touch` as a real failure and regenerate the part in step 5. Do not exempt it. The repository owner has not confirmed this.
+- Behaviour for the fox body: keep `edge-touch` as a real failure and regenerate the part in step 5. Do not exempt it. The repository owner confirmed this: edge-touch on the body stays a real failure, and the body is redrawn in step 5.
 - `hair_front` placeholder: out of scope. Missing parts are a step 5 case.
 - Out of scope: regenerating parts, placement, any fix not in the table.
 
