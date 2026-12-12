@@ -21,12 +21,12 @@ Rounds 3-5 in [lab/FINDINGS.md](../lab/FINDINGS.md) showed that better prompts f
 
 1. Find the parts on the sheet by their shapes, not a fixed grid, and decide which part each one is. ([specs/M1-part-detection.md](../specs/M1-part-detection.md))
 2. Check each part against Iki's rules, with a clear reason per failure: outline closed, mouth green flat, nothing past the mouth corners, no part touching the image edge, iris centred. ([specs/M1-part-checks.md](../specs/M1-part-checks.md))
-3. Fix automatically what can be fixed: trimming, outline removal, background-edge cleanup (done by hand in rounds 4-5).
-4. Work out placement and proportions from the reference picture. This replaces the hand layout overrides of rounds 4-5.
+3. Fix automatically what can be fixed: trimming, outline removal, background-edge cleanup (done by hand in rounds 4-5). ([specs/M1-part-fixes.md](../specs/M1-part-fixes.md))
+4. Work out placement and proportions from the reference picture. This replaces the hand layout overrides of rounds 4-5. ([specs/M1-placement.md](../specs/M1-placement.md))
 5. Regenerate only the failing parts, with a targeted prompt per part and the reference attached, through the image API.
 6. Approval: the novice sees a contact sheet and approves it or asks for a redo.
 
-Steps 3-6 get their own specs after steps 1 and 2 merge.
+Steps 1 and 2 are merged. Steps 3 and 4 have specs. Steps 5 and 6 get their own specs after steps 3 and 4 merge.
 
 Test set: the two fox sheets in `assets/` (`image_2d6cf6ec.jpg`, `image_fa0f2925.jpg`) plus 2-3 new characters.
 Measure: hand fixes per character. Target: zero.
