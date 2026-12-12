@@ -121,6 +121,14 @@ fixPart(part, failures); // { image, dx, dy, fixes }
 
 `npm test` runs vitest in about 5 s. `npx tsc --noEmit` type-checks.
 
+## Check composed
+
+```
+npx parts check-composed <layers-dir>
+```
+
+Reads `lip_upper.png`, `preview.png` and `nose.png` from the output of Iki `compose_layers_from_parts`. Rule `lip-ticks`: thin vertical ticks above the lip line, drawn by Iki's closed-mouth redraw. Prints the measure and the limit (1 %, chosen). Exit 0: under the limit. Exit 1: over it, or a file is missing. Exit 2: bad usage.
+
 ## Place
 
 ```

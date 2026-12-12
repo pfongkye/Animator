@@ -23,6 +23,12 @@ Note: `lab/chars/fox-parts-v2/` arrives on `main` with PR #4. Criterion 1 needs 
 | `edge-touch` | No opaque pixel lies on the image edge of the crop. |
 | `iris-centred` | Iris centroid lies within 10% of the eye-white width from the eye-white centroid. |
 
+- Composition-level rule, run by `parts check-composed <layers-dir>` on the output of Iki `compose_layers_from_parts` (reads `lip_upper.png`, `preview.png` and, when present, `nose.png`). It is not a part rule and has no label.
+
+| Code | Rule |
+|---|---|
+| `lip-ticks` | `preview.png` has no thin vertical ticks above the lip line. A column of the lip line is a tick when its first dark row lies 3 px or more above the first dark row 3 columns to the left and to the right (`LIP_TICK_MIN_RISE`, `LIP_TICK_OFFSET`, chosen). Measure: tick columns in percent of lip line columns. Limit `LIP_TICKS_MAX_PERCENT` = 1 (chosen). Columns under the nose layer are skipped, because the nose line is art. Measured: fox-parts-v3 2.7 % (7 of 259 columns: x 444, 446, 455, 460, 642, 652, 662), fox-parts-v2 0 %, fox-parts 0 %. `parts check-composed` exits 0 under the limit, 1 over it, 2 on bad usage. |
+
 - Rules apply to the labels they name. `mouth-*` rules apply to mouth labels, `iris-centred` to the iris and eye pair.
 - Out of scope: fixing parts, regenerating parts.
 
