@@ -6,7 +6,7 @@ Stage 2, step 3. See [docs/plan.md](../docs/plan.md). Depends on [M1-part-checks
 
 Rounds 4 and 5 fixed parts by hand in `lab/chars/fox-parts/cut-parts.mjs` and `lab/chars/fox-parts-v2/cut-parts.mjs`:
 
-- Mouth corner hook flicks (sheet 1): a strip `FLICK_W` px wide was cleared at each end of the mouth outline.
+- Mouth corner hook flicks (sheet 1): a strip `FLICK_W` px wide was cleared at each end of the mouth outline. `packages/parts` multiplies `FLICK_W` and the other three `FLICK_` sizes by max(sheet scale, opaque width / `FLICK_REF_WIDTH` (275)), so wider mouths get a wider strip.
 - Mouth interior outline (sheet 1): the interior was eroded and its colours grown back out.
 - Magenta despill: limited to a 3 px edge band, because despill everywhere turned the pink tongue orange. Skipped for `mouth_interior`.
 - Body cut exclusion (sheet 2): a hand-coded 140x33 px rectangle. `packages/parts` no longer needs it, because it uses connected components.

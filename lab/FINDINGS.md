@@ -248,4 +248,26 @@ at full size (only seen in the small contact sheet), whether `FIX_FLICKS` and `F
 
 ## Redrawn open mouth at w 256 (fox-parts-v3)
 
-`assets/image_44c08d26.png` detects as mouth_keyed. At mouth_inner w 256, measure_layers reports only hair_back missing. lip_lower green left is gone: edge-green pixels 46 (v2) -> 0. Criterion 7 of specs/M1-placement.md is met for the fox with no change to the placement rule. The part still fails mouth-corners (9.6 %, limit 5) and `parts fix` does not reduce it. Ticks remain at both corners in the crop. See lab/chars/fox-parts-v3/place-output.txt.
+`assets/image_44c08d26.png` detects as mouth_keyed. At mouth_inner w 256, measure_layers reports only hair_back missing. lip_lower green left is gone: edge-green pixels 46 (v2) -> 0. Criterion 7 of specs/M1-placement.md is met for the fox with no change to the placement rule. The part passed placement but failed mouth-corners (9.6 %, limit 5) until the trim fix below. See lab/chars/fox-parts-v3/place-output.txt.
+
+### Trim fix for the wide mouth (fox-parts-v3)
+
+Cause: `trimFlicks` used sizes tuned for sheet 1 (mouth 275 px wide). On the redrawn mouth the crop is 603x306, the fill runs x 51-552 (502 px wide) and the hooks reach 48 px past each end of the fill. The old trim cleared a 14 px strip over 40 rows, so most of each hook stayed. mouth-corners stayed 9.6 %.
+
+Fix (packages/parts/src/mouth-fixes.ts, commit ef4bda9): the four FLICK_ sizes are multiplied by the larger of the sheet scale and opaque width / `FLICK_REF_WIDTH` (275). For this mouth the factor is 502 / 275 = 1.83.
+
+Result with `parts detect`, `check`, `fix` on assets/image_44c08d26.png:
+
+| | before | after |
+|---|---|---|
+| mouth-corners, redrawn mouth | 9.6 % | 3.6 % (limit 5, passes) |
+| mouth-corners, sheet 1 | 11.1 % | 4.9 % (unchanged) |
+| mouth_keyed bbox | 210,380,603,306 | 241,380,541,306 |
+
+The outline around the green opening is closed and unbroken in `lab/chars/fox-parts-v3/parts/mouth_keyed.png`. The corners end in flat stubs.
+
+measure_layers on the composed fox, same layout.json (placement unchanged), mouth_inner w 256:
+- Checks: only `hair_back: missing`. `lip_lower green left` is absent.
+- The mouth_keyed crop is now 541 px wide, not 603, and the layout scales it to the same w, so the mouth draws 603 / 541 = 1.11 times larger. Changed rows (before, 603 px crop -> after, 541 px crop): lip_lower 206x103 -> 231x117, lip_upper 256x33 -> 256x23, mouth_inner 214x84 -> 238x94, mouth_teeth 155x25 -> 173x28, mouth_tongue 118x30 -> 131x34. Opening 214x83 under a 6 px line -> 238x93 under a 7 px line. No slit below MouthOpen 0.05.
+- Crop: lab/chars/fox-parts-v3/mouth-widths/w256-trimmed.png (300x180 at x 400, y 609 of preview.png, same method as w256-fixed.png).
+- Visible in the crop: the hook ticks at the mouth corners are gone. Thin vertical lines above the lip line remain in both crops.

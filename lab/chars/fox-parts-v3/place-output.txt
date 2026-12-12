@@ -32,3 +32,12 @@ Pixels with green excess above 16 at any alpha: v2 210, v3 88 (all alpha under 1
 
 Crops (300x180 at x 400, y 609 of preview.png): mouth-widths/w256-fixed.png, mouth-widths/w256-raw.png.
 Visible in the crop: short ticks remain at both upper-line corners (mouth-corners 9.6 %).
+
+# Update: width-scaled trim (commit ef4bda9)
+
+Re-run of detect, check, fix, place on assets/image_44c08d26.png.
+fix: trim-mouth-flicks mouth-corners 9.6 -> 3.6, check after: ok. mouth_keyed bbox 210,380,603,306 -> 241,380,541,306.
+place: exit 0, layout.json unchanged.
+measure_layers: only hair_back: missing. lip_lower green left: gone.
+Changed rows: lip_lower 231x117, lip_upper 256x23, mouth_inner 238x94, mouth_teeth 173x28, mouth_tongue 131x34. Opening 238x93 under a 7 px line.
+Crop: mouth-widths/w256-trimmed.png.
