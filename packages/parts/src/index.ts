@@ -8,3 +8,4 @@ export { checkDir } from './check-dir.js';
 export { fixPart, fixDir, despill, FIX_TABLE, type FixEntry, type FixedPart, type FixDirResult, type FixName } from './fix.js';
 export { EDGE_BAND, CROP_PAD, FLICK_W } from './mouth-fixes.js';
 export { DEFAULT_RULES, RULE_CODES, INTERIOR_OUTLINE_LUMINANCE, INTERIOR_OUTLINE_MAX, type Rules, type RuleCode } from './rules.js';
+export { computeLayout, placeDir, readPartSizes, HEAD_TO_BODY_RATIO, CANVAS, type Landmarks, type LayoutEntry, type PlaceResult, type PlaceWarning, type PlaceOptions, type PartSizes } from './place.js';
