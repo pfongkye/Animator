@@ -33,7 +33,8 @@ export function measureLipTicks(lipUpper: PartImage, preview: PartImage, nose?: 
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (lipUpper.rgba[(y * W + x) * 4 + 3] >= 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   }
-  if (x1 < 0 || preview.width !== W || preview.height !== H) return { percent: 0, columns: [] };
+  if (x1 < 0) throw new Error('lip_upper has no opaque pixel, the composition is broken');
+  if (preview.width !== W || preview.height !== H) throw new Error(`preview is ${preview.width}x${preview.height}, lip_upper is ${W}x${H}`);
   const from = Math.max(0, y0 - LIP_TICK_SEARCH), to = Math.min(H - 1, y1 + LIP_TICK_SEARCH);
   const underNose = (x: number): boolean => {
     if (!nose || nose.width !== W || nose.height !== H) return false;
@@ -58,7 +59,7 @@ export function measureLipTicks(lipUpper: PartImage, preview: PartImage, nose?: 
   return { percent: line === 0 ? 0 : Math.round((columns.length / line) * 1000) / 10, columns };
 }
 
-/** Reads lip_upper.png and preview.png from a layers folder and applies the lip-ticks limit. */
+/** Reads lip_upper.png and preview.png from a layers folder and applies the lip-ticks limit. Throws on an empty lip_upper or a preview of another size. */
 export async function checkComposedDir(layersDir: string, limit = LIP_TICKS_MAX_PERCENT): Promise<ComposedCheck> {
   const [lipUpper, preview] = await Promise.all([loadPng(path.join(layersDir, 'lip_upper.png')), loadPng(path.join(layersDir, 'preview.png'))]);
   const nosePath = path.join(layersDir, 'nose.png');

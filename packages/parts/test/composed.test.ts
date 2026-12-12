@@ -33,6 +33,13 @@ describe('lip-ticks measure', () => {
     expect(measureLipTicks(lip, preview)).toEqual({ percent: 0, columns: [] });
   });
 
+  it('throws on an empty lip_upper and on a preview of another size', () => {
+    const { lip, preview } = scene([]);
+    const empty = { ...lip, rgba: new Uint8Array(lip.rgba.length) };
+    expect(() => measureLipTicks(empty, preview)).toThrow(/no opaque pixel/);
+    expect(() => measureLipTicks(lip, { ...preview, width: preview.width + 1 })).toThrow(/preview is/);
+  });
+
   it('finds one and two column wide ticks and fails the limit', () => {
     const { lip, preview } = scene([30, 31, 60]);
     const m = measureLipTicks(lip, preview);
@@ -82,7 +89,9 @@ describe('parts check-composed', () => {
     const bad = run('check-composed', await layers([30, 60]));
     expect(bad.status).toBe(1);
     expect(bad.stdout).toContain('lip-ticks: 2.5 %');
-    expect(run('check-composed', await layers([])).status).toBe(0);
+    const clean = run('check-composed', await layers([]));
+    expect(clean.status).toBe(0);
+    expect(clean.stdout).toContain('lip-ticks: 0 %');
     expect(run('check-composed').status).toBe(2);
     expect(run('check-composed', '/nonexistent-dir').status).toBe(1);
   });

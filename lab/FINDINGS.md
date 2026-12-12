@@ -274,7 +274,7 @@ measure_layers on the composed fox, same layout.json (placement unchanged), mout
 
 ### Ticks above the lip line (fox-parts-v3): origin is Iki's closed-mouth redraw
 
-Symptom: thin dark vertical ticks, 1 to 2 px wide and about 6 px tall, stand above the lip line near both corners of the composed mouth (w256-fixed.png, w256-trimmed.png, x 35-60 and x 240-270 of the crop).
+Symptom: thin dark vertical ticks, 1 to 2 px wide and 6 px tall (measured at x 444, line 284), stand above the lip line near both corners of the composed mouth (w256-fixed.png, w256-trimmed.png, x 35-60 and x 240-270 of the crop).
 
 Method: parts in `lab/chars/fox-parts-v3/parts` composed with `layout.json` in a scratch dir (`compose_layers_from_parts`, mouth_inner w 256), then column scans of every layer and of `preview.png`.
 

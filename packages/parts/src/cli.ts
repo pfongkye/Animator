@@ -26,7 +26,7 @@ export async function main(argv: string[]): Promise<number> {
     if (!sheet || outDir || outFile || flags.length) { console.error(USAGE); return 2; }
     try {
       const c = await checkComposedDir(sheet);
-      console.log(c.passed ? 'preview lip-ticks ok' : c.message);
+      console.log(c.message);
       return c.passed ? 0 : 1;
     } catch (e) {
       console.error(`parts: ${(e as Error).message}`);

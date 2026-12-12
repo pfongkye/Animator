@@ -85,7 +85,7 @@ describe('computeLayout on the fox', () => {
     expect([l.iris_L.cx, l.iris_L.cy, l.iris_R.cx, l.iris_R.cy]).toEqual([662, 530, 438, 527]);
   });
 
-  it('criterion 3: head 636 px, eye spacing 34.4 %, nose 15.1 %, mouth 40.3 % of head width', () => {
+  it('criterion 3: head 636 px, eye spacing 34.4 %, nose 15.1 %, mouth 34.3 % of head width', () => {
     const { layout: l } = computeLayout(sizes, landmarks);
     expect(Math.abs(l.face.w - 636) / 636).toBeLessThanOrEqual(0.05);
     const pct = (v: number) => (100 * v) / l.face.w;
