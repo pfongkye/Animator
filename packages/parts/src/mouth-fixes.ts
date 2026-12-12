@@ -51,6 +51,9 @@ export function dropSpecks(p: Canvas, minPx: number): void {
 /**
  * Clears the hook flicks at the corners of mouth_keyed (hand-cut fix 1 of lab/chars/fox-parts/cut-parts.mjs).
  * The four FLICK_ sizes are multiplied by the larger of the sheet scale and the mouth outline width over FLICK_REF_WIDTH.
+ * The width is the full opaque width, hooks included, read before dropSpecks. dropSpecks has to run after this trim,
+ * because it cleans the pieces the trim cuts off, so the width cannot be read after it. Measured on the redrawn mouth:
+ * 597 px before and after dropSpecks, factor 597 / 275 = 2.17.
  */
 export function trimFlicks(p: Canvas, k: number): void {
   let ox0 = p.w, ox1 = -1;

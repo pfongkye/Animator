@@ -54,17 +54,17 @@
    "cy": 438,
    "w": 108
   },
-  "nose": {
-   "src": "nose.png",
-   "cx": 550,
-   "cy": 665,
-   "w": 96
-  },
   "mouth_inner": {
    "src": "mouth_keyed.png",
    "cx": 550,
-   "cy": 699,
-   "w": 256
+   "cy": 724,
+   "w": 218
+  },
+  "nose": {
+   "src": "nose.png",
+   "cx": 550,
+   "cy": 626,
+   "w": 96
   },
   "hair_front": {
    "src": "hair_front.png",

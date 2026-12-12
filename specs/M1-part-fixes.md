@@ -36,6 +36,7 @@ Two fixes exist in `packages/parts` as opt-in flags: `trimMouthFlicks` (`--trim-
 - A part with a failure that has no fix is also marked `needsRegeneration`. The fox body is one: `edge-touch` measures 285 px on sheet 1 and 606 px on sheet 2, because it runs off the bottom of the sheet. A pixel operation cannot recover missing art.
 - Behaviour for the fox body: keep `edge-touch` as a real failure and regenerate the part in step 5. Do not exempt it. The repository owner confirmed this: edge-touch on the body stays a real failure, and the body is redrawn in step 5.
 - `hair_front` placeholder: out of scope. Missing parts are a step 5 case.
+- Thin vertical ticks above the lip line (fox-parts-v3) are not a part defect and have no entry in the table. Iki's closed-mouth redraw of `lip_upper` draws them in `preview.png` and in the rig's rest pose. They are absent from `mouth_keyed`, `mouth_interior` and every layer PNG. No pixel fix on a part removes them (binarising the alpha of `mouth_keyed` leaves them unchanged). The check is at composition level: `parts check-composed <layers-dir>`, rule `lip-ticks` (see [M1-part-checks.md](M1-part-checks.md)). The remedy is a narrower `layout.mouth_inner.w`: measured on fox-parts-v3, w 200 gives 0 %, w 230 gives 1.7 %, w 256 gives 2.7 %, w 280 gives 4.3 %, w 320 gives 7.2 %. The limit is 1 %.
 - Out of scope: regenerating parts, placement, any fix not in the table.
 
 ## Acceptance criteria
@@ -48,4 +49,5 @@ Two fixes exist in `packages/parts` as opt-in flags: `trimMouthFlicks` (`--trim-
 6. A part that passes all rules is byte-identical before and after `parts fix`, apart from despill on parts with edge magenta.
 7. `parts fix` exits 0 when no part has `needsRegeneration`, 1 when any has, 2 on bad usage. `checks.json` and `fixes.json` are written in every case.
 8. Fix constants (`FLICK_W`, despill band 3 px) are named constants in `packages/parts/src`, not inline numbers.
-9. Unit tests cover criteria 1-7 and run in under 30 seconds with `npm test` in `packages/parts`.
+9. `trimFlicks` scales the four `FLICK_` sizes by the larger of the sheet scale and the full opaque width over `FLICK_REF_WIDTH` (275). The width is read before `dropSpecks`, which must run after the trim to clean its leftovers. On the redrawn mouth the width is 597 px before and after `dropSpecks`, so the factor is 597 / 275 = 2.17. A synthetic test checks the strip at widths 275 (14 px), 550 (28 px), 597 (30 px) and a narrow mouth at scale 2 (28 px).
+10. Unit tests cover criteria 1-7 and run in under 30 seconds with `npm test` in `packages/parts`.

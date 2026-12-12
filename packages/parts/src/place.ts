@@ -4,6 +4,11 @@ import sharp from 'sharp';
 
 /** Head width over shoulder width. Chosen by the repository owner (specs/M1-placement.md, "Head and body ratio"). */
 export const HEAD_TO_BODY_RATIO = 0.7;
+/**
+ * Mouth width over landmark mouth box width. Chosen: 0.85. The `lip-ticks` check of `parts check-composed` (limit 1 %)
+ * passes on fox-parts-v3 up to mouth_inner w 218 (w 219 measures 1.4 %). 0.85 * 256 = 217.6, placed w 218 (34.3 % of head width).
+ */
+export const MOUTH_WIDTH_SCALE = 0.85;
 /** Iki canvas, in px. */
 export const CANVAS = { width: 1100, height: 1100 } as const;
 
@@ -25,6 +30,8 @@ export interface PartSize {
   height: number;
   /** Centre of mass of the pixels with alpha above 8, as a fraction of width and height. Read for eyewhite only. */
   mass?: { x: number; y: number };
+  /** mouth_keyed only: the row, as a fraction of height, at the middle of the lip line in the centre column (first opaque row to first green row). */
+  lineY?: number;
 }
 /** Part sizes keyed by file name stem: face, eyewhite, iris, brow, nose, mouth_keyed, hair_front, body. */
 export type PartSizes = Record<string, PartSize | undefined>;
@@ -36,6 +43,8 @@ export interface PlaceOptions {
   canvas?: { width: number; height: number };
   /** Body includes legs: keep the part height, top at neckTopY. Default false (waist-up). */
   fullBody?: boolean;
+  /** Put nose and mouth at their landmark box centres, full landmark width (the round 4 and 5 layouts). Default false. */
+  boxCentred?: boolean;
 }
 
 const extent = (pts: Pt[], i: 0 | 1): [number, number] => [Math.min(...pts.map((p) => p[i])), Math.max(...pts.map((p) => p[i]))];
@@ -104,8 +113,32 @@ export function computeLayout(parts: PartSizes, landmarks: Landmarks, options: P
       put(`brow_${side}`, 'brow', (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0);
     }
   }
-  fromBox('nose', 'nose', landmarks.nose?.box);
-  fromBox('mouth_inner', 'mouth_keyed', landmarks.mouth?.box);
+  if (options.boxCentred) {
+    fromBox('nose', 'nose', landmarks.nose?.box);
+    fromBox('mouth_inner', 'mouth_keyed', landmarks.mouth?.box);
+  } else {
+    // Mouth: part top at the landmark box top, width MOUTH_WIDTH_SCALE of the box width. The upper lip line then sits at the landmark corners.
+    const mbox = landmarks.mouth?.box;
+    let lineEnd: number | undefined;
+    if (!mbox) warn('mouth_inner', 'no landmark');
+    else if (has('mouth_inner', 'mouth_keyed')) {
+      const size = parts.mouth_keyed as PartSize;
+      const w = (mbox[2] - mbox[0]) * MOUTH_WIDTH_SCALE;
+      const h = (w * size.height) / size.width;
+      put('mouth_inner', 'mouth_keyed', (mbox[0] + mbox[2]) / 2, mbox[1] + h / 2, w);
+      if (size.lineY !== undefined) lineEnd = mbox[1] + size.lineY * h;
+      else warn('nose', 'mouth_keyed.png has no lip line in its centre column: nose is centred on its box');
+    }
+    // Nose: width of the landmark box. The bottom of the part (the end of its vertical line) is on the mouth lip line.
+    const nbox = landmarks.nose?.box;
+    if (!nbox) warn('nose', 'no landmark');
+    else if (has('nose', 'nose')) {
+      const size = parts.nose as PartSize;
+      const w = nbox[2] - nbox[0];
+      const h = (w * size.height) / size.width;
+      put('nose', 'nose', (nbox[0] + nbox[2]) / 2, lineEnd === undefined ? (nbox[1] + nbox[3]) / 2 : lineEnd - h / 2, w);
+    }
+  }
 
   // Front hair: width from its landmark polygon. The top may not rise above the skull top, so the width shrinks (aspect kept) until it fits at the polygon centre.
   const hair = landmarks.frontHair;
@@ -155,6 +188,20 @@ async function massCentre(file: string): Promise<{ x: number; y: number } | unde
   return n ? { x: sx / n / info.width, y: sy / n / info.height } : undefined;
 }
 
+/** Middle of the lip line in the centre column: first opaque row to the first green row (g above 200 and 100 above r and b), as a fraction of height. */
+async function lipLine(file: string): Promise<number | undefined> {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const x = Math.floor(info.width / 2);
+  let first = -1;
+  for (let y = 0; y < info.height; y++) {
+    const i = (y * info.width + x) * info.channels;
+    if (data[i + info.channels - 1] <= 8) continue;
+    if (first < 0) first = y;
+    if (data[i + 1] > 200 && data[i + 1] - data[i] > 100 && data[i + 1] - data[i + 2] > 100) return y > first ? ((first + y) / 2) / info.height : undefined;
+  }
+  return undefined;
+}
+
 /** Pixel sizes of the part PNGs in a `parts detect` output folder, keyed by file name stem. */
 export async function readPartSizes(dir: string): Promise<PartSizes> {
   const sizes: PartSizes = {};
@@ -165,6 +212,7 @@ export async function readPartSizes(dir: string): Promise<PartSizes> {
     const stem = f.slice(0, -4);
     sizes[stem] = { width: m.width, height: m.height };
     if (stem === 'eyewhite') sizes[stem].mass = await massCentre(path.join(dir, f));
+    if (stem === 'mouth_keyed') sizes[stem].lineY = await lipLine(path.join(dir, f));
   }
   return sizes;
 }

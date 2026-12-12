@@ -81,6 +81,7 @@ Each needs steps 1 to 3 above, then its model in `spikes/iki/dist/`. It renders 
 |---|---|---|
 | `node spikes/iki/render-fox-parts.mjs` | `cp chars/fox-parts/out/fox-parts.iki spikes/iki/dist/` | `clips/fox-parts-iki.mp4` |
 | `node spikes/iki/render-fox-parts-v2.mjs` | `cp chars/fox-parts-v2/out/fox-parts-v2.iki spikes/iki/dist/` | `clips/fox-parts-v2-iki.mp4` |
+| `node spikes/iki/render-fox-parts-v3.mjs` | `cp chars/fox-parts-v3/out/fox-parts-v3.iki spikes/iki/dist/` | `clips/fox-parts-v3-iki.mp4` |
 | `node spikes/iki/render-clip.mjs` | `cp tools/iki/examples/playground/public/mint.iki spikes/iki/dist/` | `clips/iki-talking.mp4` |
 | `node spikes/iki/render-pip.mjs` | `cp chars/pip/out/pip.iki spikes/iki/dist/` (build Pip first, see below) | `clips/pip-synthetic.mp4` |
 | `node spikes/iki/render-fox-lipset.mjs` | `cp chars/fox/out/fox-lipset.iki spikes/iki/dist/` (build the fox first, see below) | `clips/fox-iki-lipset.mp4` |
@@ -123,6 +124,21 @@ node chars/fox-parts-v2/validate.mjs chars/fox-parts-v2/out/fox-parts-v2.iki
 node chars/fox-parts-v2/render-poses.mjs '{"modelPath":"chars/fox-parts-v2/out/fox-parts-v2.iki","outDir":"chars/fox-parts-v2/poses"}'
 node chars/fox-parts-v2/poses-sheet.mjs [posesDir] [out.png]
 ```
+
+### Fox from the parts sheet v3 (`chars/fox-parts-v3/`, source `assets/image_44c08d26.png`)
+
+Parts and `layout.json` come from `parts detect`, `fix` and `place` (see `FINDINGS.md`). Create `layers/`, `out/` and `poses/` first, then run from the installed lab:
+
+```bash
+node lib/iki-tool.mjs compose_layers_from_parts "$(cat chars/fox-parts-v3/compose-args.json)"
+node lib/iki-tool.mjs auto_rig_from_layers "$(cat chars/fox-parts-v3/rig-args.json)"                 # out/fox-parts-v3.iki
+node chars/fox-parts-v3/validate.mjs chars/fox-parts-v3/out/fox-parts-v3.iki
+node chars/fox-parts-v3/render-poses.mjs '{"modelPath":"chars/fox-parts-v3/out/fox-parts-v3.iki","outDir":"chars/fox-parts-v3/poses"}'
+node chars/fox-parts-v3/poses-sheet.mjs chars/fox-parts-v3/poses chars/fox-parts-v3/poses-sheet.png
+(cd ../packages/parts && node bin/parts.mjs check-composed <lab>/chars/fox-parts-v3/layers)   # preview lip-ticks ok
+```
+
+Committed results: `chars/fox-parts-v3/poses-sheet.png`, `clips/fox-parts-v3-iki.mp4` (198 frames). Defects are in `FINDINGS.md`, round 6.
 
 ### First fox (`chars/fox/`, source `assets/image_7fb3a3ac.jpg`)
 

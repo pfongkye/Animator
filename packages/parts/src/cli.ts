@@ -3,8 +3,9 @@ import { writeResult } from './crops.js';
 import { checkDir } from './check-dir.js';
 import { fixDir } from './fix.js';
 import { placeDir } from './place.js';
+import { checkComposedDir } from './composed.js';
 
-const USAGE = 'usage: parts detect <sheet> <out-dir> [--trim-mouth-flicks] [--clean-mouth-interior]\n       parts check <parts-dir>\n       parts fix <parts-dir>\n       parts place <parts-dir> <landmarks.json> <out-layout.json> [--full-body]';
+const USAGE = 'usage: parts detect <sheet> <out-dir> [--trim-mouth-flicks] [--clean-mouth-interior]\n       parts check <parts-dir>\n       parts fix <parts-dir>\n       parts check-composed <layers-dir>\n       parts place <parts-dir> <landmarks.json> <out-layout.json> [--full-body]';
 
 export async function main(argv: string[]): Promise<number> {
   const flags = argv.filter((a) => a.startsWith('--'));
@@ -16,6 +17,17 @@ export async function main(argv: string[]): Promise<number> {
       for (const w of warnings) console.log(`${w.role}: ${w.message}`);
       if (!warnings.length) console.log(`wrote ${outFile}`);
       return warnings.length ? 1 : 0;
+    } catch (e) {
+      console.error(`parts: ${(e as Error).message}`);
+      return 1;
+    }
+  }
+  if (cmd === 'check-composed') {
+    if (!sheet || outDir || outFile || flags.length) { console.error(USAGE); return 2; }
+    try {
+      const c = await checkComposedDir(sheet);
+      console.log(c.message);
+      return c.passed ? 0 : 1;
     } catch (e) {
       console.error(`parts: ${(e as Error).message}`);
       return 1;

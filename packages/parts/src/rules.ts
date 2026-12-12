@@ -13,6 +13,18 @@ export const INTERIOR_OUTLINE_LUMINANCE = 60;
  */
 export const INTERIOR_OUTLINE_MAX = 40;
 
+/**
+ * lip-ticks: columns of the drawn lip line, in percent, that may be a spike. Chosen: 1.
+ * Measured: fox-parts-v3 composed 2.7 (7 of 259 columns), fox-parts-v2 0, fox-parts 0. Composition-level rule: Iki's closed-mouth redraw puts the ticks in preview.png, not in any part or layer file.
+ */
+export const LIP_TICKS_MAX_PERCENT = 1;
+/** lip-ticks: a column is a spike when its line top is this many px above both columns LIP_TICK_OFFSET away. Chosen: 3. */
+export const LIP_TICK_MIN_RISE = 3;
+/** lip-ticks: distance in columns to the two reference columns. Chosen: 3. Ticks are 1 to 2 columns wide. */
+export const LIP_TICK_OFFSET = 3;
+/** lip-ticks: rows above and below the lip_upper box that the column scan covers. Chosen: 24. */
+export const LIP_TICK_SEARCH = 24;
+
 /** Codes of the Iki part rules. They are stable: later steps match on them. */
 export const RULE_CODES = ['outline-closed', 'mouth-green-flat', 'mouth-corners', 'edge-touch', 'iris-centred', 'interior-no-outline'] as const;
 export type RuleCode = (typeof RULE_CODES)[number];
