@@ -254,7 +254,7 @@ at full size (only seen in the small contact sheet), whether `FIX_FLICKS` and `F
 
 Cause: `trimFlicks` used sizes tuned for sheet 1 (mouth 275 px wide). On the redrawn mouth the crop is 603x306, the fill runs x 51-552 (502 px wide) and the hooks reach 48 px past each end of the fill. The old trim cleared a 14 px strip over 40 rows, so most of each hook stayed. mouth-corners stayed 9.6 %.
 
-Fix (packages/parts/src/mouth-fixes.ts, commit ef4bda9): the four FLICK_ sizes are multiplied by the larger of the sheet scale and opaque width / `FLICK_REF_WIDTH` (275). For this mouth the factor is 502 / 275 = 1.83.
+Fix (packages/parts/src/mouth-fixes.ts, commit ef4bda9): the four FLICK_ sizes are multiplied by the larger of the sheet scale and opaque width / `FLICK_REF_WIDTH` (275). The width is the full opaque width of the raw crop (hooks included), 597 px, so the factor is 597 / 275 = 2.17. An earlier note here said 1.83 (fill width 502 / 275). That was wrong. The width is read before `dropSpecks`; the trim has to come first because `dropSpecks` removes the pieces the trim cuts off. On this mouth the width is 597 px before and after `dropSpecks`. A synthetic test in `packages/parts/test/mouth-fixes.test.ts` covers the scaling.
 
 Result with `parts detect`, `check`, `fix` on assets/image_44c08d26.png:
 
@@ -270,4 +270,23 @@ measure_layers on the composed fox, same layout.json (placement unchanged), mout
 - Checks: only `hair_back: missing`. `lip_lower green left` is absent.
 - The mouth_keyed crop is now 541 px wide, not 603, and the layout scales it to the same w, so the mouth draws 603 / 541 = 1.11 times larger. Changed rows (before, 603 px crop -> after, 541 px crop): lip_lower 206x103 -> 231x117, lip_upper 256x33 -> 256x23, mouth_inner 214x84 -> 238x94, mouth_teeth 155x25 -> 173x28, mouth_tongue 118x30 -> 131x34. Opening 214x83 under a 6 px line -> 238x93 under a 7 px line. No slit below MouthOpen 0.05.
 - Crop: lab/chars/fox-parts-v3/mouth-widths/w256-trimmed.png (300x180 at x 400, y 609 of preview.png, same method as w256-fixed.png).
-- Visible in the crop: the hook ticks at the mouth corners are gone. Thin vertical lines above the lip line remain in both crops.
+- Visible in the crop: the hook ticks at the mouth corners are gone. Thin vertical lines above the lip line remain in both crops. Their origin is below.
+
+### Ticks above the lip line (fox-parts-v3): origin is Iki's closed-mouth redraw
+
+Symptom: thin dark vertical ticks, 1 to 2 px wide and about 6 px tall, stand above the lip line near both corners of the composed mouth (w256-fixed.png, w256-trimmed.png, x 35-60 and x 240-270 of the crop).
+
+Method: parts in `lab/chars/fox-parts-v3/parts` composed with `layout.json` in a scratch dir (`compose_layers_from_parts`, mouth_inner w 256), then column scans of every layer and of `preview.png`.
+
+Evidence:
+- `mouth_keyed.png` (541 px wide): rows 0 to 33 are empty (one 5 px speck at row 2). The line starts at row 34 as a solid wedge. No ticks.
+- `lip_upper.png` (layer, 256x23 at 550,645): at x 444 the dark rows are 640 to 647. No pixel above row 640 and none in columns 435, 438, 444, 446, 455, 460. See `lab/chars/fox-parts-v3/ticks/lip_upper-x8.png`.
+- `preview.png` at x 444: dark rows 634 to 645. The line top there is 640, so the tick is 6 px. No layer has a dark pixel at (444, 634..639): face and body are 0 dark, lip_upper alpha starts at row 638, mouth_inner at row 647. See `ticks/preview-x8.png`.
+- Iki's composer draws `preview.png` from `closedLips` (a column resample of `lip_upper` and `lip_lower` by the rest shift `mouthRestShift`), not from the layer files. The rig renders the same shift: `poses/rest.png` of the rig built from these layers shows the same ticks (`ticks/rig-rest-x8.png`).
+- Binarising the alpha of `mouth_keyed` (alpha >= 128 gives 255, else 0) and composing again leaves the tick columns unchanged. Anti-aliasing of the outline is not the cause.
+- Width dependence (tick columns per lip line columns, `parts check-composed`): mouth_inner w 200 gives 0 %, w 230 1.7 %, w 256 2.7 %, w 280 4.3 %, w 320 7.2 %.
+- fox-parts-v2 (275 px mouth, w 256) 0 %, fox-parts 0 %. The 2 columns that a first version of the check flagged on v2 (x 549, 550) are the nose line under the nose. It is art, and the check skips columns under the nose layer.
+
+Conclusion: the ticks come from Iki's composer split and rest warp, not from the source mouth (`assets/image_44c08d26.png`) and not from the part PNGs. A part-level check cannot see them, and the mouth-corners rule is not the place. I did not isolate the line of Iki code that produces the spikes. The measured behaviour is: spikes appear in the redrawn `lip_upper` where the layer is scaled down from a wide part, and their count grows with the placed width.
+
+Fix location: composition level. `parts check-composed <layers-dir>` (`packages/parts/src/composed.ts`) measures the rule `lip-ticks` on `preview.png`. Limit 1 % (chosen). fox-parts-v3 at w 256 measures 2.7 % and fails. The layout in `fox-parts-v3/layout.json` is unchanged in this commit. A w of 200 measures 0 % but changes the mouth size, which is a placement decision. The ticks are an Iki issue to report.
