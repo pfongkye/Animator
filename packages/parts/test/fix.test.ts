@@ -49,11 +49,11 @@ describe('criterion 1: sheet 1 mouth-corners', () => {
 
 describe('criterion 2: sheet 1 mouth_interior', () => {
   it('fails interior-no-outline before, passes it and edge-touch (0 px) after', async () => {
-    expect(byId(s1.before, 'mouth_interior').failures).toMatchObject([{ rule: 'interior-no-outline', measured: 99.5 }]);
+    expect(byId(s1.before, 'mouth_interior').failures).toMatchObject([{ rule: 'interior-no-outline', measured: 73.1 }]);
     const after = byId(s1.result.checks, 'mouth_interior');
     expect(after.passed).toBe(true);
     expect(s1.result.fixes.filter((f) => f.id === 'mouth_interior')).toEqual([
-      { id: 'mouth_interior', fix: 'clean-mouth-interior', rule: 'interior-no-outline', before: 99.5, after: 55.6 },
+      { id: 'mouth_interior', fix: 'clean-mouth-interior', rule: 'interior-no-outline', before: 73.1, after: 22.3 },
     ]);
     const { images } = await loadDir(s1.dir);
     const img = { id: 'mouth_interior', label: 'mouth_interior' as const, ...images.get('mouth_interior')! };
@@ -77,7 +77,7 @@ describe('criterion 3: sheet 2', () => {
     }
   });
 
-  it(`mouth_interior passes interior-no-outline without a fix, measured 42.5 % (limit ${INTERIOR_OUTLINE_MAX} %)`, () => {
+  it(`mouth_interior passes interior-no-outline without a fix, measured 0.1 % (limit ${INTERIOR_OUTLINE_MAX} %)`, () => {
     expect(byId(s2.before, 'mouth_interior').passed).toBe(true);
     expect(byId(s2.result.checks, 'mouth_interior').passed).toBe(true);
   });

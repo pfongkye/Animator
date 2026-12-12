@@ -2,11 +2,16 @@ import type { Label } from '../labels.js';
 import { EDGE_BAND } from './mouth-fixes.js';
 
 /**
- * interior-no-outline: most dark pixels in the edge band of mouth_interior, in percent. Chosen: 75.
- * The cavity fill itself has luminance 60 to 90, so it counts as dark. Measured: sheet 2 42.5, sheet 1 99.5 before
- * the clean fix and 55.6 after. The first chosen value, 5, failed sheet 2.
+ * interior-no-outline: luminance under which an edge-band pixel of mouth_interior counts as outline, 0 to 255.
+ * Chosen: 60. The cavity fill has luminance 60 to 90, so the outline cutoff 90 counted the fill as dark.
  */
-export const INTERIOR_OUTLINE_MAX = 75;
+export const INTERIOR_OUTLINE_LUMINANCE = 60;
+
+/**
+ * interior-no-outline: most dark pixels in the edge band of mouth_interior, in percent. Chosen: 40.
+ * Measured at luminance 60: sheet 1 73.1 before the clean fix and 22.3 after, sheet 2 0.1.
+ */
+export const INTERIOR_OUTLINE_MAX = 40;
 
 /** Codes of the Iki part rules. They are stable: later steps match on them. */
 export const RULE_CODES = ['outline-closed', 'mouth-green-flat', 'mouth-corners', 'edge-touch', 'iris-centred', 'interior-no-outline'] as const;
@@ -33,7 +38,9 @@ export interface Rules {
   irisOffsetPercent: number;
   /** interior-no-outline: width of the edge band, in px. */
   edgeBand: number;
-  /** interior-no-outline: most opaque pixels of the edge band that may be darker than outlineLuminance, in percent. */
+  /** interior-no-outline: luminance under which an edge-band pixel counts as outline. */
+  interiorOutlineLuminance: number;
+  /** interior-no-outline: most opaque pixels of the edge band that may be darker than interiorOutlineLuminance, in percent. */
   interiorOutlinePercent: number;
   /** Labels each rule applies to. */
   applies: Record<RuleCode, readonly Label[]>;
@@ -54,6 +61,7 @@ export const DEFAULT_RULES: Rules = {
   maxEdgePixels: 0,
   irisOffsetPercent: 10,
   edgeBand: EDGE_BAND,
+  interiorOutlineLuminance: INTERIOR_OUTLINE_LUMINANCE,
   interiorOutlinePercent: INTERIOR_OUTLINE_MAX,
   applies: {
     // Parts drawn with a closed dark outline. hair_front, body and mouth_interior have an open or no outline.

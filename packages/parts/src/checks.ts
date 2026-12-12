@@ -177,14 +177,14 @@ export function edgeBandMask(img: PartImage, band: number, rules: Rules = DEFAUL
   return out;
 }
 
-/** Share of the opaque pixels in the edge band whose luminance is under outlineLuminance, in percent. */
+/** Share of the opaque pixels in the edge band whose luminance is under interiorOutlineLuminance, in percent. */
 function interiorOutline(img: PartImage, rules: Rules): number {
   const band = edgeBandMask(img, rules.edgeBand, rules);
   let opaque = 0, dark = 0;
   for (let i = 0; i < img.width * img.height; i++) {
     if (!band[i] || img.rgba[i * 4 + 3] < rules.opaqueAlpha) continue;
     opaque++;
-    if (0.299 * img.rgba[i * 4] + 0.587 * img.rgba[i * 4 + 1] + 0.114 * img.rgba[i * 4 + 2] < rules.outlineLuminance) dark++;
+    if (0.299 * img.rgba[i * 4] + 0.587 * img.rgba[i * 4 + 1] + 0.114 * img.rgba[i * 4 + 2] < rules.interiorOutlineLuminance) dark++;
   }
   return opaque === 0 ? 0 : (dark / opaque) * 100;
 }

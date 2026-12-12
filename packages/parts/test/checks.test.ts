@@ -144,9 +144,9 @@ describe('criteria 2 to 4: one fixture per rule fails exactly that rule', () => 
   });
 
   it('a rule does not run on labels it does not name', () => {
-    // A green-gradient mouth_interior and an opened-outline body are not mouth-green-flat or outline-closed failures.
+    // A green-gradient mouth_interior is not a mouth-green-flat failure. An opened-outline hair_front is not an outline-closed failure.
     const mouth = FIXTURES['mouth-green-flat']();
-    expect(checkPart({ ...mouth, label: 'mouth_interior' }).passed).toBe(true);
+    expect(checkPart({ ...mouth, label: 'mouth_interior' }).failures.map((f) => f.rule)).not.toContain('mouth-green-flat');
     const face = FIXTURES['outline-closed']();
     expect(checkPart({ ...face, label: 'hair_front' }).passed).toBe(true);
   });
