@@ -23,8 +23,12 @@ Two fixes exist in `packages/parts` as opt-in flags: `trimMouthFlicks` (`--trim-
 | Rule code | Fix |
 |---|---|
 | `mouth-corners` | Trim mouth flicks. |
-| `outline-closed` on `mouth_interior` (sheet 1 leftover outline) | Clean mouth interior. |
+| `interior-no-outline` on `mouth_interior` (sheet 1 leftover outline) | Clean mouth interior. |
 
+- New rule `interior-no-outline`, added to `packages/parts/src/rules.ts` as part of this spec and applied only to `mouth_interior`. Iki's part rules say the interior has no lips and no outline of any colour. The existing `outline-closed` rule checks the opposite (a closed outline must exist) and does not run on `mouth_interior`.
+  - Measure: the share of opaque pixels in the outer 3 px edge band of the part with luminance under 90. 90 is the `outlineLuminance` cutoff of `outline-closed`.
+  - Limit: 5 % dark pixels, a named constant `INTERIOR_OUTLINE_MAX`. This value is chosen, not measured on the sheets. Implementation measures both sheets and records the values in the PR.
+  - The rule code is added to `RULE_CODES`, with a unit test.
 - Magenta despill runs on every part that has magenta pixels in the 3 px edge band. It is skipped for `mouth_interior`. It does not depend on a failure.
 - After fixing, `parts fix` runs the checks again and rewrites `checks.json`. It writes `fixes.json`: one entry per fixed part, with `id`, `fix`, `rule`, `before` and `after` (measured values).
 - A part that still fails after the fix is marked `"needsRegeneration": true` in `checks.json`. Step 5 reads that mark.
@@ -36,9 +40,9 @@ Two fixes exist in `packages/parts` as opt-in flags: `trimMouthFlicks` (`--trim-
 ## Acceptance criteria
 
 1. On sheet 1 (`assets/image_2d6cf6ec.jpg`), `parts detect` without `--trim-mouth-flicks` then `parts fix` reports `mouth-corners` at 11.1 % before the fix and passes it after. `fixes.json` has one entry for `mouth-1` with `fix` `trim-mouth-flicks`.
-2. On sheet 1, `mouth_interior` after the fix passes `outline-closed` and `edge-touch` (0 px). The fill no longer reaches the crop edge. This closes the 201 px defect.
-3. On sheet 2 (`assets/image_fa0f2925.jpg`), `parts fix` changes no pixel of any part except through despill, and `fixes.json` lists no `trim-mouth-flicks` or `clean-mouth-interior` entry.
-4. Despill changes only pixels within 3 px of the part edge. A test compares the pink tongue pixels of `mouth_interior` before and after: they are identical.
+2. On sheet 1, `mouth_interior` fails `interior-no-outline` before the fix. After the fix it passes `interior-no-outline` and `edge-touch` (0 px). The fill no longer reaches the crop edge. This closes the 201 px defect.
+3. On sheet 2 (`assets/image_fa0f2925.jpg`), `parts fix` changes no pixel of any part except through despill, and `fixes.json` lists no `trim-mouth-flicks` or `clean-mouth-interior` entry. Sheet 2's `mouth_interior` has a darker red rim but no black outline. It passes `interior-no-outline` without any fix. The measured value is recorded during implementation. If it exceeds 5 %, the limit is revised and the spec updated.
+4. Despill changes only pixels within 3 px of the part edge. A test runs despill on a part with magenta pixels in its edge band and checks that every pixel more than 3 px from the edge is identical before and after. A separate test checks that `mouth_interior` is byte-identical before and after despill, tongue pixels included.
 5. On both sheets, the fox body has `needsRegeneration: true` and the `edge-touch` failure is still listed with its measured pixels (285 on sheet 1, 606 on sheet 2).
 6. A part that passes all rules is byte-identical before and after `parts fix`, apart from despill on parts with edge magenta.
 7. `parts fix` exits 0 when no part has `needsRegeneration`, 1 when any has, 2 on bad usage. `checks.json` and `fixes.json` are written in every case.
