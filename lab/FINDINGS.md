@@ -292,3 +292,25 @@ Conclusion: the ticks come from Iki's composer split and rest warp, not from the
 Fix location: composition level. `parts check-composed <layers-dir>` (`packages/parts/src/composed.ts`) measures the rule `lip-ticks` on `preview.png`. Limit 1 % (chosen). fox-parts-v3 at w 256 measures 2.7 % and fails. The layout in `fox-parts-v3/layout.json` is unchanged in this commit. A w of 200 measures 0 % but changes the mouth size, which is a placement decision. The ticks are an Iki issue to report.
 
 Placement decision (FEAT-002): `parts place` now sets mouth_inner w 218 (0.85 times the landmark width, the largest width with `lip-ticks` under 1 %: w 218 ok, w 219 1.4 %) with the part top at the mouth box top, and puts the nose line end on the lip line (nose cy 626, was 665). Gap 1 px on the composed image. See specs/M1-placement.md, "Nose and mouth", and `fox-parts-v3/nose-line-w218.png`.
+
+## Round 6: fox parts v3 composed, rigged and rendered
+
+Branch `feat/parts-ticks-nose-line`, after the lip-ticks check and the nose line placement (commits 6f5862b, 0fdecff). Inputs: `chars/fox-parts-v3/parts/` and `layout.json` (nose cx 550 cy 626 w 96, mouth_inner cx 550 cy 724 w 218). Commands run from the installed lab with the scripts in `chars/fox-parts-v3/` (copies of the round 5 scripts). Full tool text is in the `*-output.txt` files there.
+
+Tool results:
+- `compose_layers_from_parts`: wrote 19 layers. Lip line: `lips: opening 203 px wide, 79 px tall at its centre under a 6 px line, no slit below MouthOpen 0.05`. Only warning: `hair_back: missing`. Sizes: nose 97x104 (round 5: 20x21), mouth_inner 203x80 (round 5: 73 wide).
+- `auto_rig_from_layers`: wrote `out/fox-parts-v3.iki`. FOLDS: only the two by-design lash_smile flips and the by-design closures. `PHYSICS ok hairSway` and `PHYSICS ok hairTilt` (the fox has `hair_front`, so physics exists; only `hair_back` is missing).
+- `validate_iki`: `OK`.
+- `render_poses`: 25 PNGs written, same FOLDS and PHYSICS lines. The tool needed the key `modelPath` (not `model`) and the `outDir` created first. `poses-sheet.png` holds rest, turn-m30, turn-p30, nod-15, blink, gaze, mouth-open 0.6 and mouth-open 1.
+- `parts check-composed chars/fox-parts-v3/layers`: `preview lip-ticks ok`.
+- Clip: `spikes/iki/render-fox-parts-v3.mjs` (round 5 script, model `fox-parts-v3.iki`) wrote `clips/fox-parts-v3-iki.mp4`: 6.6 s, 1280x720, 30 fps, 198 frames, 882801 bytes (round 5: 648220). Render time 15 s.
+
+Defects compared with round 5 (frames viewed: clip at 1, 2, 3, 4, 5 and 6.2 s for both rounds, mouth crops at 1, 2 and 6.2 s, `rest.png` and `poses-sheet.png`):
+- Better: the nose is 97x104 and reads as a fox nose. A vertical nose line runs from the nose down to the lip line at 1 s (frame 30) and 2 s (frame 60). The mouth is 203 px wide and the open mouth at pose mouth-open-1 shows teeth, tongue and lower lip. No lip ticks are visible in the 1 s and 2 s crops.
+- New: at 1 s (frame 30) and 2 s (frame 60) an orange tongue tip shows below the lip line on the cream chin, outside the mouth. It is not in round 5.
+- New: at 1 s (frame 30) the closed mouth is a white teeth strip under a dark line instead of a thin line. At 2 s (frame 60) the smile shows the same strip.
+- Still present: the forehead tuft floats above the head outline with a gap, at 1, 2, 3, 4, 5 and 6.2 s (frames 30 to 186).
+- Still present: the body ends in a flat edge above the canvas bottom while the camera is wide (1 s, frame 30).
+- Changed: round 5 shows a hair swoop on the forehead. Round 6 shows the tuft only.
+
+Not verified: the 6.2 s mouth (the crop showed the closed laugh eyes, not the mouth), blink and turn frames in the clip, audio sync by ear, frames other than the six listed.
