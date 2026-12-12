@@ -314,3 +314,49 @@ Defects compared with round 5 (frames viewed: clip at 1, 2, 3, 4, 5 and 6.2 s fo
 - Changed: round 5 shows a hair swoop on the forehead. Round 6 shows the tuft only.
 
 Not verified: the 6.2 s mouth (the crop showed the closed laugh eyes, not the mouth), blink and turn frames in the clip, audio sync by ear, frames other than the six listed.
+
+## Round 7: forehead tuft and chin wedge
+
+Branch `fix/parts-tuft-chin` (from origin/main 983f2cd). Inputs: `chars/fox-parts-v3/parts/` (only `face.png` changed), `layout.json` (only `hair_front` changed), the round 6 model settings. Crops: `chars/fox-parts-v3/diagnosis/`.
+
+### Defect 1: the tuft floats above the head
+
+Cause: placement. The round 6 rule put the `hair_front` top at the skull top of `landmarks.json` (y 296) and shrank the part to w 88 (cx 550, cy 330). The skull polygon is a hand polygon. Its top (y 296) is 71 px above the crown of the head plate in `face.png`. Measured in the composed layout: plate crown (first opaque row, centre column) y 367. Tuft base (last opaque row of `hair_front.png` centre column, row 111 of 120) y 358.6. Gap at the centre: 8 px. At the sides the tuft base curves up, so the gap is larger (tuft bottom at 30 % of its width: y 341.8, at 70 %: y 347.4). The part art is not at fault.
+
+Fix: `packages/parts/src/place.ts`. The width is 0.2 of the head width (127, chosen) and the tuft base is 4 px under the plate crown (chosen). New layout: `hair_front` cx 550, cy 329, w 127. `compose_layers_from_parts` reports hair_front 127x96, margins t/b 281/723. Gap before: 8 px at the centre. After: -4 px (overlap).
+
+Crops: `diagnosis/tuft-before-after-rest-x6.png` and `tuft-before-after-turn-p30-x6.png` (left before, right after).
+
+### Defect 2: orange wedge on the chin
+
+Cause: part art, `face.png`. The plate has an orange V (cheek fur) that reaches y 748 inside the cream muzzle, 62 px below the bottom of `lip_upper` (y 686). Layer scan of the round 6 layers, columns 450 to 650, rows 700 to 820: `face` has 3691 orange pixels (rows 700 to 748). `mouth_inner`, `lip_lower`, `lip_upper`, `mouth_tongue` and `mouth_teeth` have none. `mouth_keyed.png` has none. At rest `mouth_inner` (y 675 to 753) covers the V. In a closed pose Iki moves the mouth layers up and the V shows under the lower lip shade (`lip_lower` y 754 to 778 at rest). Round 6 described this as an orange tongue tip. It is not the tongue: `mouth_tongue` has no orange pixel.
+
+Fix: `parts fix-chin` (`packages/parts/src/chin-fix.ts`), run after `parts place`. 2091 px of `face.png` painted cream. New check `chin-v` in `parts check-composed`: before 5227 orange px under the upper lip line (composed with the new layout and the old face), after 0. Limit 10 px (chosen).
+
+Crops: `diagnosis/face-chin-x4.png` (face.png, orange V), `mouth_keyed-x4.png` (no orange), `chin-before-after-rest-x6.png`, `chin-before-after-blink-x6.png`. Remaining art note: faint horizontal bands (1 to 3 levels of cream) show in the filled area at x6 zoom, and two orange slivers of 2 to 3 px stay under the lip line ends.
+
+### Tool results (run in /projects/sandbox/animation-lab)
+
+- `parts place`: exit 0, no warning. Only `hair_front` differs from round 6.
+- `compose_layers_from_parts`: 19 layers. Same lip line message. Only warning: `hair_back: missing`.
+- `measure_layers`: only `hair_back: missing`.
+- `parts check-composed`: `preview: lip-ticks: 0 %`, `face: chin-v: 0 orange px`. Exit 0.
+- `auto_rig_from_layers`: same FOLDS and PHYSICS lines as round 6. `validate_iki`: `OK`. `render_poses`: 25 PNGs.
+- No regression: head w 636, eyes, nose, mouth, body and iris entries are unchanged in `layout.json`. Part checks on the three sheets: mouth-corners 11.1 to 4.9 (sheet 1), none (sheet 2), 9.6 to 3.6 (redrawn mouth).
+- Clip: `spikes/iki/render-fox-parts-v3.mjs`, 198 frames, 1280x720, 30 fps, 16 s render time. `clips/fox-parts-v3-iki.mp4`.
+
+### Frames checked (clip, round 6 against round 7)
+
+- 0.5, 1, 2 s (frames 15, 30, 60): round 6 tuft has a background gap under it. Round 7 tuft base touches the head outline. Nose-tuft crops compared.
+- 3.5 s and 5 s (frames 105, 150): tuft sits on the head in round 7 (round 6 gap present).
+- Blink frames (found by the minimum of white pixels): 2.43 s (frame 73), 4.73 s (frame 142), 5.57 s (frame 167). Tuft on the head, no chin wedge at the three frames. The 4.73 s frame is also in the head tilt (motion `Tilt` starts at frame 130, 4.33 s): tuft attached with the head rotated.
+- Nod at 3.0 s (frame 91): tuft attached, no wedge.
+- Closed mouth at 1.0 s (frame 30): no chin wedge.
+- Head turn: the clip has no turn motion. Poses `turn-m30` and `turn-p30` in `poses-sheet.png` (and `poses/`): tuft attached, no wedge. Hair sway physics (`hairSway` moves hair_front up to 54.8 model px at a turn step, idle peak 14.7 model px) was not seen to lift the tuft off the head in the viewed frames. Not measured per frame.
+
+### Still present, not fixed (defects 3 and 4)
+
+- Defect 3, white teeth strip at the closed mouth (1.0 s, frame 30; 2 s smile): `mouth_teeth.png` is a layer of 147x23 px at rest (x 478 to 625, y 675 to 697) from Iki's composer. It shows under the lip line at MouthOpen near 0. Cause not traced to a rig parameter. Out of scope.
+- Defect 4, flat body edge in the wide shot: the render script's start view is height 1150 from y 20, which reaches y 1170, 70 px under the 1100 px canvas. The body ends at the canvas bottom. Not rechecked in the new clip.
+
+Not verified: audio sync by ear, frames other than those listed, the tuft at the 6.2 s close-up (head out of frame at 6.13 s and later), whether a different Gemini face plate would show a new V.

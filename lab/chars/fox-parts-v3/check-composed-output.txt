@@ -1,1 +1,2 @@
-preview lip-ticks ok
+preview: lip-ticks: 0 % of lip line columns measured, limit 1
+face: chin-v: 0 orange px under the upper lip line, limit 10
