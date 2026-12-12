@@ -14,10 +14,11 @@ import { INTERIOR_OUTLINE_MAX, RULE_CODES } from '../src/rules.js';
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const SHEET1 = path.join(ROOT, 'assets/image_2d6cf6ec.jpg');
 const SHEET2 = path.join(ROOT, 'assets/image_fa0f2925.jpg');
+const WIDE_MOUTH = path.join(ROOT, 'assets/image_44c08d26.png');
 const BIN = path.resolve(import.meta.dirname, '../bin/parts.mjs');
 
 interface Run { dir: string; orig: string; before: PartCheck[]; result: FixDirResult }
-let s1: Run, s2: Run;
+let s1: Run, s2: Run, wide: Run;
 
 /** Detects a sheet without fix flags, keeps a copy of the crops, then runs fixDir. */
 async function detectAndFix(sheet: string): Promise<Run> {
@@ -30,7 +31,7 @@ async function detectAndFix(sheet: string): Promise<Run> {
 }
 
 beforeAll(async () => {
-  [s1, s2] = await Promise.all([detectAndFix(SHEET1), detectAndFix(SHEET2)]);
+  [s1, s2, wide] = await Promise.all([detectAndFix(SHEET1), detectAndFix(SHEET2), detectAndFix(WIDE_MOUTH)]);
 });
 
 const byId = (checks: PartCheck[], id: string) => checks.find((c) => c.id === id)!;
@@ -44,6 +45,25 @@ describe('criterion 1: sheet 1 mouth-corners', () => {
     expect(trims).toEqual([{ id: 'mouth_keyed', fix: 'trim-mouth-flicks', rule: 'mouth-corners', before: 11.1, after: 4.9 }]);
     const json = JSON.parse(fs.readFileSync(path.join(s1.dir, 'fixes.json'), 'utf8'));
     expect(json).toEqual(s1.result.fixes);
+  });
+});
+
+describe('wide mouth (assets/image_44c08d26.png, 603 px mouth_keyed crop)', () => {
+  it('fails mouth-corners at 9.6 % before, passes after with the other mouth rules green', async () => {
+    expect(byId(wide.before, 'mouth_keyed').failures).toMatchObject([{ rule: 'mouth-corners', measured: 9.6 }]);
+    const after = byId(wide.result.checks, 'mouth_keyed');
+    expect(after.passed).toBe(true);
+    expect(after.needsRegeneration).toBeFalsy();
+    const fix = wide.result.fixes.find((f) => f.id === 'mouth_keyed')!;
+    expect(fix).toMatchObject({ fix: 'trim-mouth-flicks', rule: 'mouth-corners', before: 9.6 });
+    expect(fix.after).toBeLessThanOrEqual(5);
+    const { images } = await loadDir(wide.dir);
+    const img = { id: 'mouth_keyed', label: 'mouth_keyed' as const, ...images.get('mouth_keyed')! };
+    for (const rule of ['outline-closed', 'mouth-green-flat', 'edge-touch'] as const) {
+      expect(checkPart(img).failures.map((f) => f.rule), rule).not.toContain(rule);
+    }
+    expect(measureRule(img, 'outline-closed')).toBe(0);
+    expect(measureRule(img, 'edge-touch')).toBe(0);
   });
 });
 
