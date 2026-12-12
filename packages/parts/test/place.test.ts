@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { computeLayout, HEAD_TO_BODY_RATIO, readPartSizes, type Landmarks, type PartSizes } from '../src/place.js';
+import { computeLayout, HEAD_TO_BODY_RATIO, MOUTH_WIDTH_SCALE, readPartSizes, type Landmarks, type PartSizes } from '../src/place.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const FOX = path.join(ROOT, 'lab/chars');
@@ -17,7 +17,7 @@ const ROLES = ['face', 'eye_L', 'eye_R', 'lash_L', 'lash_R', 'iris_L', 'iris_R',
 
 let sizes: PartSizes;
 beforeAll(async () => {
-  sizes = await readPartSizes(path.join(FOX, 'fox-parts-v2/parts'));
+  sizes = await readPartSizes(path.join(FOX, 'fox-parts-v3/parts'));
 });
 
 const centre = (b: number[]): [number, number] => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
@@ -60,6 +60,11 @@ describe('computeLayout on the fox', () => {
     const { layout } = computeLayout(sizes, landmarks);
     for (const [role, box] of Object.entries(landmarkBoxes())) {
       const [cx, cy] = centre(box);
+      if (role === 'nose' || role === 'mouth_inner') {
+        // Nose and mouth follow criterion 2a. Only cx and the nose width are held to the box here.
+        expect(Math.abs(layout[role].cx - cx), `${role} cx`).toBeLessThanOrEqual(5);
+        continue;
+      }
       if (role.startsWith('iris_')) {
         expect(Math.abs(layout[role].w - (box[2] - box[0])) / (box[2] - box[0]), `${role} w`).toBeLessThanOrEqual(0.05);
         continue;
@@ -86,7 +91,42 @@ describe('computeLayout on the fox', () => {
     const pct = (v: number) => (100 * v) / l.face.w;
     expect(Math.abs(pct(l.iris_L.cx - l.iris_R.cx) - 34.4)).toBeLessThanOrEqual(2);
     expect(Math.abs(pct(l.nose.w) - 15.1)).toBeLessThanOrEqual(2);
-    expect(Math.abs(pct(l.mouth_inner.w) - 40.3)).toBeLessThanOrEqual(2);
+    // Chosen: mouth width is MOUTH_WIDTH_SCALE of the box width (34.3 % of head width), see criterion 3 in the spec.
+    expect(l.mouth_inner.w).toBe(218);
+    expect(Math.abs(pct(l.mouth_inner.w) - 34.3)).toBeLessThanOrEqual(1);
+    expect(Math.abs(l.mouth_inner.w - (lm.mouth.box[2] - lm.mouth.box[0]) * MOUTH_WIDTH_SCALE)).toBeLessThanOrEqual(0.5);
+  });
+
+  it('criterion 2a: mouth part top at the mouth box top, nose line end on the lip line', () => {
+    const { layout: l } = computeLayout(sizes, landmarks);
+    const mouth = sizes.mouth_keyed!;
+    const nose = sizes.nose!;
+    expect(mouth.lineY).toBeGreaterThan(0.1);
+    const mh = (l.mouth_inner.w * mouth.height) / mouth.width;
+    const mouthTop = l.mouth_inner.cy - mh / 2;
+    expect(Math.abs(mouthTop - lm.mouth.box[1])).toBeLessThanOrEqual(1);
+    // Upper lip line at the landmark corners (y 674) within 5 px: first opaque row of the part is at 33 of 306.
+    expect(Math.abs(mouthTop + (33 / mouth.height) * mh - lm.mouth.cornerL[1])).toBeLessThanOrEqual(5);
+    const nh = (l.nose.w * nose.height) / nose.width;
+    const lineEnd = l.nose.cy + nh / 2;
+    const lipLine = mouthTop + mouth.lineY! * mh;
+    expect(Math.abs(lineEnd - lipLine)).toBeLessThanOrEqual(1);
+    // The nose is not centred on its landmark box any more: its line end is the box bottom plus the line, not the box centre.
+    expect(Math.abs(l.nose.cy - (lm.nose.box[1] + lm.nose.box[3]) / 2)).toBeGreaterThan(5);
+    expect(l.nose).toMatchObject({ cx: 550, cy: 626, w: 96 });
+    expect(l.mouth_inner).toMatchObject({ cx: 550, cy: 724, w: 218 });
+  });
+
+  it('criterion 2a: boxCentred keeps nose and mouth at the landmark box centres', () => {
+    const { layout: l } = computeLayout(sizes, landmarks, { boxCentred: true });
+    expect([l.nose.cx, l.nose.cy, l.nose.w]).toEqual([550, 665, 96]);
+    expect([l.mouth_inner.cx, l.mouth_inner.cy, l.mouth_inner.w]).toEqual([550, 699, 256]);
+  });
+
+  it('criterion 2a: a mouth part without a lip line centres the nose on its box and warns', () => {
+    const { layout: l, warnings } = computeLayout({ ...sizes, mouth_keyed: { width: 541, height: 306 } }, landmarks);
+    expect(l.nose.cy).toBe(665);
+    expect(warnings.map((w) => w.role)).toEqual(['nose']);
   });
 
   it('criterion 4 and 4a: body top at or above neckTopY, bottom at the canvas bottom, w = head / 0.7', () => {
@@ -125,9 +165,10 @@ describe('computeLayout on the fox', () => {
   });
 
   it('criterion 6: layout.json equals what computeLayout returns for the parts', async () => {
-    for (const dir of ['fox-parts-v2', 'fox-parts']) {
+    for (const dir of ['fox-parts-v3', 'fox-parts-v2', 'fox-parts']) {
       const generated = JSON.parse(fs.readFileSync(path.join(FOX, dir, 'layout.json'), 'utf8'));
-      const fresh = computeLayout(await readPartSizes(path.join(FOX, dir, 'parts')), landmarks);
+      // Rounds 4 and 5 were generated with nose and mouth at the box centres.
+      const fresh = computeLayout(await readPartSizes(path.join(FOX, dir, 'parts')), landmarks, { boxCentred: dir !== 'fox-parts-v3' });
       expect(generated, dir).toEqual(JSON.parse(JSON.stringify(fresh)));
     }
   });
@@ -143,7 +184,7 @@ describe('warnings and exit codes (criterion 8)', () => {
   });
 
   const run = (...args: string[]) => spawnSync('node', [BIN, 'place', ...args], { encoding: 'utf8' });
-  const partsDir = path.join(FOX, 'fox-parts-v2/parts');
+  const partsDir = path.join(FOX, 'fox-parts-v3/parts');
 
   it('exits 0 without warnings and writes layout.json', () => {
     const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'place-')), 'layout.json');

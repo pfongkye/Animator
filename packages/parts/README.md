@@ -142,7 +142,7 @@ Exit 0: no warning. Exit 1: any warning (`layout.json` is still written). Exit 2
 Rules (specs/M1-placement.md):
 
 - Each part takes the centre and width of its landmark box. `face` uses the skull polygon. Irises use the iris ellipse (`w` = 2 rx). `lash_L` and `lash_R` copy `eye_L` and `eye_R`, because Iki refuses a different frame.
-- `mouth_inner` uses `mouth_keyed.png` at the mouth box.
+- `mouth_inner` uses `mouth_keyed.png`: width 0.85 times the box width (`MOUTH_WIDTH_SCALE`, chosen: largest width under the `lip-ticks` limit on the fox), part top at the box top. `nose` keeps the box width and its part bottom (the end of its vertical line) is on the middle of the mouth lip line at the centre column. Without a lip line in the mouth part, the nose is centred on its box and a warning is written. The API option `boxCentred` restores box centres and full width (rounds 4 and 5).
 - `body` width is head width / 0.7 (`HEAD_TO_BODY_RATIO`, chosen). Waist-up body: bottom at the canvas bottom. `--full-body`: the part keeps its height and its top is at `neckTopY`.
 - `hair_front` keeps the width of its landmark polygon unless its top would rise above the skull top. Then the width shrinks, aspect kept, until the top is at the skull top. For the fox: polygon width 180, placed width 88 (round 5 hand value: 130).
 - A missing landmark or part file gives a warning and no entry for that role.

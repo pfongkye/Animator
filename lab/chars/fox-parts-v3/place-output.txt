@@ -41,3 +41,14 @@ place: exit 0, layout.json unchanged.
 measure_layers: only hair_back: missing. lip_lower green left: gone.
 Changed rows: lip_lower 231x117, lip_upper 256x23, mouth_inner 238x94, mouth_teeth 173x28, mouth_tongue 131x34. Opening 238x93 under a 7 px line.
 Crop: mouth-widths/w256-trimmed.png.
+
+# Update: nose line on the lip line, mouth w 218 (FEAT-002, task parts-ticks-nose-line)
+
+Re-run of parts place with lab/chars/fox/landmarks.json on fox-parts-v3/parts: exit 0, no warnings.
+Layout (chosen): nose cx 550 cy 626 w 96 (was cy 665); mouth_inner cx 550 cy 724 w 218 (was cy 699 w 256). Other roles unchanged.
+Rules: mouth w 0.85 times box width, part top at box top; nose bottom on the middle of the mouth lip line (centre column row 39 of 306).
+Composed with compose_layers_from_parts and measured with measure_layers: only hair_back: missing.
+Changed rows: lip_upper 218x20 at 550,679; mouth_inner 203x80 at 550,714; nose 97x104 at 550,626.
+Nose layer at x 550: alpha rows 574 to 677. lip_upper rows 669 to 674. Dark lip line in preview.png ends at y 676. Gap nose line end to lip line: 1 px (chosen tolerance 3 px).
+parts check-composed: lip-ticks ok (w 218; w 219 measures 1.4 %).
+Crop (300x200 at x 400, y 560 of preview.png): nose-line-w218.png.
