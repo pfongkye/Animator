@@ -5,7 +5,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Label } from '../labels.js';
-import { checkPart, type CheckablePart, type PartImage } from '../src/checks.js';
+import { checkPart, edgeBandMask, measureRule, type CheckablePart, type PartImage } from '../src/checks.js';
 import { checkDir } from '../src/check-dir.js';
 import { detectPartsWithCrops } from '../src/detect.js';
 import { writeResult } from '../src/crops.js';
@@ -74,6 +74,13 @@ const FIXTURES: Record<RuleCode, () => CheckablePart> = {
     c.rgba.set([30, 20, 20, 255], 0);
     return c;
   },
+  // Paints a black outline over the 3 px edge band of the mouth interior.
+  'interior-no-outline': () => {
+    const c = copy(crops.get('mouth_interior')!);
+    const band = edgeBandMask(c, DEFAULT_RULES.edgeBand);
+    for (let i = 0; i < c.width * c.height; i++) if (band[i] && c.rgba[i * 4 + 3] >= 128) c.rgba.set([10, 10, 10, 255], i * 4);
+    return c;
+  },
   // Moves the iris 20% of the eye-white width to the left on its canvas.
   'iris-centred': () => {
     const eye = crops.get('eyewhite')!;
@@ -132,14 +139,14 @@ describe('criteria 2 to 4: one fixture per rule fails exactly that rule', () => 
   });
 
   it('each fixture passes when its edit is undone (the unedited part passes)', () => {
-    for (const id of ['face', 'mouth_keyed', 'nose']) expect(checkPart(crops.get(id)!).passed).toBe(true);
+    for (const id of ['face', 'mouth_keyed', 'nose', 'mouth_interior']) expect(checkPart(crops.get(id)!).passed).toBe(true);
     expect(checkPart({ ...crops.get('iris')!, eyewhite: crops.get('eyewhite') }).passed).toBe(true);
   });
 
   it('a rule does not run on labels it does not name', () => {
-    // A green-gradient mouth_interior and an opened-outline body are not mouth-green-flat or outline-closed failures.
+    // A green-gradient mouth_interior is not a mouth-green-flat failure. An opened-outline hair_front is not an outline-closed failure.
     const mouth = FIXTURES['mouth-green-flat']();
-    expect(checkPart({ ...mouth, label: 'mouth_interior' }).passed).toBe(true);
+    expect(checkPart({ ...mouth, label: 'mouth_interior' }).failures.map((f) => f.rule)).not.toContain('mouth-green-flat');
     const face = FIXTURES['outline-closed']();
     expect(checkPart({ ...face, label: 'hair_front' }).passed).toBe(true);
   });
@@ -189,5 +196,16 @@ describe('criterion 5: CLI', () => {
   it('checkDir pairs the iris with the eyewhite', async () => {
     const checks = await checkDir(outDir);
     expect(checks.find((c) => c.id === 'iris')!.passed).toBe(true);
+  });
+});
+
+describe('lone full body (assets/image_d18bf56b.png)', () => {
+  it('is one part labelled body and passes edge-touch with 0 px', async () => {
+    const result = await detectPartsWithCrops(path.join(ROOT, 'assets/image_d18bf56b.png'));
+    expect(result.parts).toHaveLength(1);
+    expect(result.parts[0].label).toBe('body');
+    const part = { ...result.crops[0], label: result.parts[0].label };
+    expect(measureRule(part, 'edge-touch')).toBe(0);
+    expect(checkPart(part).passed).toBe(true);
   });
 });

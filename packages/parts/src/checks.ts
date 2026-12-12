@@ -27,6 +27,8 @@ export interface PartCheck {
   label: Label;
   passed: boolean;
   failures: Failure[];
+  /** Set by `parts fix` on a part that still fails. Step 5 redraws it. */
+  needsRegeneration?: boolean;
 }
 
 const round = (v: number) => Math.round(v * 10) / 10;
@@ -149,6 +151,56 @@ function edgePixels(img: PartImage, rules: Rules): number {
   return n;
 }
 
+/**
+ * Pixels within `band` px (Chebyshev) of a non-opaque pixel or of the crop edge.
+ * A pixel counts when its alpha is above 0. Used by despill and interior-no-outline.
+ */
+export function edgeBandMask(img: PartImage, band: number, rules: Rules = DEFAULT_RULES): Uint8Array {
+  const { rgba, width: W, height: H } = img;
+  const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && rgba[(y * W + x) * 4 + 3] >= rules.opaqueAlpha;
+  const row = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let hit = 0;
+    for (let d = -band; d <= band && !hit; d++) if (!solid(x + d, y)) hit = 1;
+    row[y * W + x] = hit;
+  }
+  const out = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (rgba[(y * W + x) * 4 + 3] === 0) continue;
+    let hit = 0;
+    for (let d = -band; d <= band && !hit; d++) {
+      const ny = y + d;
+      if (ny < 0 || ny >= H || row[ny * W + x]) hit = 1;
+    }
+    out[y * W + x] = hit;
+  }
+  return out;
+}
+
+/** Share of the opaque pixels in the edge band whose luminance is under interiorOutlineLuminance, in percent. */
+function interiorOutline(img: PartImage, rules: Rules): number {
+  const band = edgeBandMask(img, rules.edgeBand, rules);
+  let opaque = 0, dark = 0;
+  for (let i = 0; i < img.width * img.height; i++) {
+    if (!band[i] || img.rgba[i * 4 + 3] < rules.opaqueAlpha) continue;
+    opaque++;
+    if (0.299 * img.rgba[i * 4] + 0.587 * img.rgba[i * 4 + 1] + 0.114 * img.rgba[i * 4 + 2] < rules.interiorOutlineLuminance) dark++;
+  }
+  return opaque === 0 ? 0 : (dark / opaque) * 100;
+}
+
+/** Measured value of one rule on one part, whether or not it fails. Zero for rules that need other parts. */
+export function measureRule(part: CheckablePart, rule: RuleCode, rules: Rules = DEFAULT_RULES): number {
+  switch (rule) {
+    case 'mouth-corners': return round(cornerOverhang(part, analyse(part, rules)));
+    case 'interior-no-outline': return round(interiorOutline(part, rules));
+    case 'edge-touch': return edgePixels(part, rules);
+    case 'outline-closed': return leakedPixels(part, analyse(part, rules));
+    case 'mouth-green-flat': return greenDeviation(part, analyse(part, rules), rules);
+    case 'iris-centred': return part.eyewhite ? round(irisOffset(part, part.eyewhite, rules)) : 0;
+  }
+}
+
 // Alpha-weighted centroid offset from the crop centre, and the opaque width.
 function centroid(img: PartImage, rules: Rules): { dx: number; dy: number; width: number } {
   const { rgba, width: W, height: H } = img;
@@ -199,6 +251,10 @@ export function checkPart(part: CheckablePart, rules: Rules = DEFAULT_RULES): Pa
   if (applies('iris-centred') && part.eyewhite) {
     const off = irisOffset(part, part.eyewhite, rules);
     if (off > rules.irisOffsetPercent) failures.push(failure(part.id, 'iris-centred', off, rules.irisOffsetPercent, '% of eye-white width off centre'));
+  }
+  if (applies('interior-no-outline')) {
+    const pct = interiorOutline(part, rules);
+    if (pct > rules.interiorOutlinePercent) failures.push(failure(part.id, 'interior-no-outline', pct, rules.interiorOutlinePercent, '% of edge-band pixels dark'));
   }
   return { id: part.id, label: part.label, passed: failures.length === 0, failures };
 }

@@ -1,0 +1,81 @@
+# parts place, criterion 7 (CLI run, not npm test)
+
+Iki output below is verbatim. Commands, run from /projects/sandbox/animation-lab (installed Iki). Layers went to tmp/place-v2-layers inside that folder. lab/chars/fox-parts-v2/layers was not overwritten.
+
+  parts place lab/chars/fox-parts-v2/parts lab/chars/fox/landmarks.json lab/chars/fox-parts-v2/layout.json   (exit 0, no warnings)
+  node lib/iki-tool.mjs compose_layers_from_parts '{"partsDir":<fox-parts-v2/parts>,"outDir":"tmp/place-v2-layers","layout":<layout.json layout>}'
+  node lib/iki-tool.mjs measure_layers '{"layersDir":"tmp/place-v2-layers"}'
+  node lib/iki-tool.mjs measure_layers '{"layersDir":<fox-parts-v2/layers>}'
+
+Iki refused the first compose: lash_L and lash_R must have the same frame as eye_L and eye_R. layout.json now holds lash_L and lash_R copies of the eye entries.
+
+## measure_layers, round 5 layers (hand layout)
+
+# layers  (/projects/sandbox/Animator/lab/chars/fox-parts-v2/layers)
+
+role          size        bbox-centre    mass-centre   margins t/b/l/r
+body          620x327     550,765        550,789       602/171/240/240
+brow_L        105x35      645,405        639,400       388/677/593/402
+brow_R        105x35      455,405        461,400       388/677/403/592
+eye_L         98x69       636,475        629,476       441/590/587/415
+eye_R         98x69       464,475        470,476       441/590/415/587
+face          400x402     550,437        550,443       236/462/350/350
+hair_front    130x99      550,345        550,337       296/705/485/485
+iris_L        50x50       631,480        631,479       455/595/606/444
+iris_R        50x50       469,480        469,479       455/595/444/606
+lash_L        95x36       637,459        638,456       441/623/590/415
+lash_R        95x36       462,459        461,456       441/623/415/590
+lash_lower_L  84x35       629,492        627,495       475/590/587/429
+lash_lower_R  84x35       471,492        472,495       475/590/429/587
+lip_lower     52x20       550,609        550,610       599/481/524/524
+lip_upper     76x15       550,581        549,577       574/511/512/512
+mouth_inner   73x33       550,592        550,590       576/491/514/513
+mouth_teeth   55x9        550,581        550,581       577/514/523/522
+mouth_tongue  41x11       550,600        550,599       595/494/530/529
+nose          20x21       550,545        549,541       535/544/540/540
+
+lips: opening 73 px wide, 32 px tall at its centre under a 3 px line — no slit below MouthOpen 0.06
+
+# checks
+
+- hair_back: missing — without it the silhouette is flat behind the face.
+
+## measure_layers, generated layout (after the iris change)
+
+# layers  (/projects/sandbox/animation-lab/tmp/place-v2-layers)
+
+role          size        bbox-centre    mass-centre   margins t/b/l/r
+body          909x478     550,861        551,896       622/0/96/95
+brow_L        107x35      674,438        668,433       421/644/621/372
+brow_R        108x36      420,438        426,433       420/644/366/626
+eye_L         128x91      670,529        661,530       484/525/606/366
+eye_R         129x91      430,526        438,527       481/528/366/605
+face          636x639     550,541        550,552       222/239/232/232
+hair_front    88x67       550,330        550,325       297/736/506/506
+iris_L        68x68       662,530        662,529       496/536/628/404
+iris_R        62x62       438,527        438,526       496/542/407/631
+lash_L        125x47      671,507        673,504       484/569/609/366
+lash_R        126x47      429,504        426,501       481/572/366/608
+lash_lower_L  109x45      661,552        659,556       530/525/607/384
+lash_lower_R  110x45      439,549        440,553       527/528/384/606
+lip_lower     236x120     551,714        550,743       654/326/433/431
+lip_upper     256x46      550,647        550,635       624/430/422/422
+mouth_inner   242x108     550,685        549,679       631/361/429/429
+mouth_teeth   181x32      550,648        550,647       632/436/460/459
+mouth_tongue  143x39      550,710        550,709       691/370/479/478
+nose          97x104      550,665        550,647       613/383/502/501
+
+lips: opening 242 px wide, 106 px tall at its centre under a 9 px line — no slit below MouthOpen 0.06
+
+# checks
+
+- lip_lower: green left (key green: g over r and b by more than 40 in an opaque pixel, or by more than 16 at the pixel's alpha on the opening's edge) — it shows as a green fringe on the lips. Recompose from mouth_keyed.png + mouth_interior.png (free); if it persists, regenerate mouth_keyed.png with the green only inside the opening. Billed.
+- hair_back: missing — without it the silhouette is flat behind the face.
+
+## Result
+
+Round 5 reports 1 check: hair_back missing.
+Generated layout reports 2 checks: hair_back missing (same as round 5), and lip_lower green left.
+- iris_R sits-from-white warning: gone. Irises are placed at the eye white centre of mass: iris_L (662, 530), iris_R (438, 527). measure_layers: iris_L bbox 662,530 vs eye_L mass 661,530. iris_R bbox 438,527 vs eye_R mass 438,527.
+- lip_lower: green left. Measured. mouth_keyed.png (268x160) is placed at w 256 (landmark mouth box width). The warning appears from mouth_inner w 176 up and is absent at w 168 and below. See mouth-investigation.md and mouth-widths/.
+Criterion 7 does not pass: 1 warning that rounds 4 and 5 did not report. It waits for a user decision on the mouth width rule.
