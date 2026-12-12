@@ -20,7 +20,12 @@ export interface Landmarks {
   neckTopY?: number;
 }
 
-export interface PartSize { width: number; height: number }
+export interface PartSize {
+  width: number;
+  height: number;
+  /** Centre of mass of the pixels with alpha above 8, as a fraction of width and height. Read for eyewhite only. */
+  mass?: { x: number; y: number };
+}
 /** Part sizes keyed by file name stem: face, eyewhite, iris, brow, nose, mouth_keyed, hair_front, body. */
 export type PartSizes = Record<string, PartSize | undefined>;
 
@@ -78,7 +83,18 @@ export function computeLayout(parts: PartSizes, landmarks: Landmarks, options: P
     if (layout[`eye_${side}`]) layout[`lash_${side}`] = { ...layout[`eye_${side}`] };
     const iris = eye?.iris;
     if (!iris) warn(`iris_${side}`, 'no landmark');
-    else if (has(`iris_${side}`, 'iris')) put(`iris_${side}`, 'iris', iris.cx, iris.cy, 2 * iris.rx);
+    else if (has(`iris_${side}`, 'iris')) {
+      // The iris sits at the centre of mass of its eye white. The landmark iris centre is only the fallback when the part has no mass.
+      const white = layout[`eye_${side}`];
+      const size = parts.eyewhite;
+      if (white && size?.mass) {
+        // compose_layers_from_parts mirrors the eyewhite for eye_L: the part is drawn as the right eye.
+        const mx = side === 'L' ? 1 - size.mass.x : size.mass.x;
+        const cx = white.cx - white.w / 2 + mx * white.w;
+        const cy = white.cy - ((white.w * size.height) / size.width) / 2 + size.mass.y * ((white.w * size.height) / size.width);
+        put(`iris_${side}`, 'iris', cx, cy, 2 * iris.rx);
+      } else put(`iris_${side}`, 'iris', iris.cx, iris.cy, 2 * iris.rx);
+    }
 
     const brow = landmarks.brows?.[side];
     if (!brow?.line?.length) warn(`brow_${side}`, 'no landmark');
@@ -123,13 +139,32 @@ export function computeLayout(parts: PartSizes, landmarks: Landmarks, options: P
   return { layout, warnings };
 }
 
+/** Centre of mass of the pixels with alpha above 8 (the threshold of Iki's measure_layers), as a fraction of width and height. */
+async function massCentre(file: string): Promise<{ x: number; y: number } | undefined> {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  for (let y = 0; y < info.height; y++)
+    for (let x = 0; x < info.width; x++)
+      if (data[(y * info.width + x) * info.channels + info.channels - 1] > 8) {
+        sx += x + 0.5;
+        sy += y + 0.5;
+        n++;
+      }
+  return n ? { x: sx / n / info.width, y: sy / n / info.height } : undefined;
+}
+
 /** Pixel sizes of the part PNGs in a `parts detect` output folder, keyed by file name stem. */
 export async function readPartSizes(dir: string): Promise<PartSizes> {
   const sizes: PartSizes = {};
   for (const f of fs.readdirSync(dir)) {
     if (!f.endsWith('.png')) continue;
     const m = await sharp(path.join(dir, f)).metadata();
-    if (m.width && m.height) sizes[f.slice(0, -4)] = { width: m.width, height: m.height };
+    if (!m.width || !m.height) continue;
+    const stem = f.slice(0, -4);
+    sizes[stem] = { width: m.width, height: m.height };
+    if (stem === 'eyewhite') sizes[stem].mass = await massCentre(path.join(dir, f));
   }
   return sizes;
 }

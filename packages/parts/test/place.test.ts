@@ -60,10 +60,24 @@ describe('computeLayout on the fox', () => {
     const { layout } = computeLayout(sizes, landmarks);
     for (const [role, box] of Object.entries(landmarkBoxes())) {
       const [cx, cy] = centre(box);
+      if (role.startsWith('iris_')) {
+        expect(Math.abs(layout[role].w - (box[2] - box[0])) / (box[2] - box[0]), `${role} w`).toBeLessThanOrEqual(0.05);
+        continue;
+      }
       expect(Math.abs(layout[role].cx - cx), `${role} cx`).toBeLessThanOrEqual(5);
       expect(Math.abs(layout[role].cy - cy), `${role} cy`).toBeLessThanOrEqual(5);
       expect(Math.abs(layout[role].w - (box[2] - box[0])) / (box[2] - box[0]), `${role} w`).toBeLessThanOrEqual(0.05);
     }
+  });
+
+  it('criterion 2: each iris is at the centre of mass of its eye white', () => {
+    const { layout: l } = computeLayout(sizes, landmarks);
+    // Values measured by Iki's measure_layers on the composed fox-parts-v2 layers: eye mass centre (662, 529) and (438, 526), canvas px.
+    expect(Math.abs(l.iris_L.cx - 662)).toBeLessThanOrEqual(1);
+    expect(Math.abs(l.iris_L.cy - 529)).toBeLessThanOrEqual(1);
+    expect(Math.abs(l.iris_R.cx - 438)).toBeLessThanOrEqual(1);
+    expect(Math.abs(l.iris_R.cy - 526)).toBeLessThanOrEqual(1);
+    expect([l.iris_L.cx, l.iris_L.cy, l.iris_R.cx, l.iris_R.cy]).toEqual([662, 530, 438, 527]);
   });
 
   it('criterion 3: head 636 px, eye spacing 34.4 %, nose 15.1 %, mouth 40.3 % of head width', () => {

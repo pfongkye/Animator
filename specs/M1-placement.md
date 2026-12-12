@@ -44,7 +44,7 @@ Target proportions from the fox landmarks (values computed from the file):
 ## Acceptance criteria
 
 1. With the fox landmarks and the round 5 parts (`lab/chars/fox-parts-v2/parts/`), `parts place` writes a `layout.json` with an entry for every role in the scope list.
-2. For each entry, `cx` and `cy` differ from the landmark box centre by at most 5 px. `w` differs from the landmark box width by at most 5 %. (5 px and 5 % are chosen tolerances, not measured.)
+2. For each entry except the irises, `cx` and `cy` differ from the landmark box centre by at most 5 px. `w` differs from the landmark box width by at most 5 %. (5 px and 5 % are chosen tolerances, not measured.) Each iris `w` is the landmark iris width within 5 %. Each iris `cx, cy` is the centre of mass of its eye white (pixels with alpha above 8, the method of `measure_layers`), placed at the eye's layout, within 1 px. `compose_layers_from_parts` mirrors the eyewhite for `eye_L`. The landmark iris centre is not used: it was 3.1 px (x) and 7.5 px (y) from the right eye white's centre of mass, which `measure_layers` reports as a warning above 3 px (x) or 10 px (y).
 3. Head width in the composed layout is 636 px within 5 %. Eye spacing is 34.4 % of head width within 2 percentage points. Nose width is 15.1 % of head width within 2 percentage points. Mouth width is 40.3 % of head width within 2 percentage points.
 4. The body top is at or above `neckTopY` (755 px) and the body bottom is at the canvas bottom. No flat body edge shows above the canvas bottom.
 4a. The body width `w` equals head width divided by 0.7, rounded to the nearest px. For the fox, 636 / 0.7 = 908.6, so `w 909`. Head width over body `w` is 0.70 within 0.01.
