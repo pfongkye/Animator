@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install everything the lab needs. Safe to run again: each step is skipped when its result is already in place.
-# Usage: lab/setup.sh        (from any folder)
+# Usage: lab/setup.sh [--pipeline]        (from any folder)
+#   --pipeline  skip the three spike repositories (step 5). `packages/animate` does not use them.
 # Needs: node 22, python 3.11, git, curl, unzip, sha256sum.
 # Nothing this script creates is committed (see lab/.gitignore).
 set -euo pipefail
@@ -86,10 +87,14 @@ say "bin/ffmpeg -> $ffmpeg_exe"
 fetch_checked "$KOKORO_BASE/kokoro-v1.0.onnx" models/kokoro-v1.0.onnx "$KOKORO_ONNX_SHA256"
 fetch_checked "$KOKORO_BASE/voices-v1.0.bin"  models/voices-v1.0.bin  "$KOKORO_VOICES_SHA256"
 
-# 5. Third-party tools
-clone_pinned "$BONE2D_URL"  tools/Bone-2D "$BONE2D_COMMIT"
-clone_pinned "$RIGBY2D_URL" tools/rigby2d "$RIGBY2D_COMMIT"
-clone_pinned "$IKI_URL"     tools/iki     "$IKI_COMMIT"
+# 5. Third-party spike repositories (skipped with --pipeline)
+if [ "${1:-}" = "--pipeline" ]; then
+  say "skip tools/Bone-2D, tools/rigby2d, tools/iki (--pipeline)"
+else
+  clone_pinned "$BONE2D_URL"  tools/Bone-2D "$BONE2D_COMMIT"
+  clone_pinned "$RIGBY2D_URL" tools/rigby2d "$RIGBY2D_COMMIT"
+  clone_pinned "$IKI_URL"     tools/iki     "$IKI_COMMIT"
+fi
 
 # 6. Rhubarb Lip Sync 1.14.0 -> tools/rhubarb-bin/Rhubarb-Lip-Sync-1.14.0-Linux/rhubarb
 RHUBARB_BIN=tools/rhubarb-bin/Rhubarb-Lip-Sync-1.14.0-Linux/rhubarb
