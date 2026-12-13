@@ -5,9 +5,10 @@ import { fixDir } from './fix.js';
 import { placeDir } from './place.js';
 import { fixChinDir } from './chin-fix.js';
 import { fixTeethDir } from './teeth-fix.js';
+import { fixTuftDir } from './tuft-fix.js';
 import { checkChinVDir, checkComposedDir } from './composed.js';
 
-const USAGE = 'usage: parts detect <sheet> <out-dir> [--trim-mouth-flicks] [--clean-mouth-interior]\n       parts check <parts-dir>\n       parts fix <parts-dir>\n       parts check-composed <layers-dir>\n       parts fix-chin <parts-dir> <layout.json>\n       parts fix-teeth <parts-dir>\n       parts place <parts-dir> <landmarks.json> <out-layout.json> [--full-body]';
+const USAGE = 'usage: parts detect <sheet> <out-dir> [--trim-mouth-flicks] [--clean-mouth-interior]\n       parts check <parts-dir>\n       parts fix <parts-dir>\n       parts check-composed <layers-dir>\n       parts fix-chin <parts-dir> <layout.json>\n       parts fix-teeth <parts-dir>\n       parts fix-tuft <parts-dir>\n       parts place <parts-dir> <landmarks.json> <out-layout.json> [--full-body]';
 
 export async function main(argv: string[]): Promise<number> {
   const flags = argv.filter((a) => a.startsWith('--'));
@@ -38,6 +39,16 @@ export async function main(argv: string[]): Promise<number> {
     if (!sheet || outDir || outFile || flags.length) { console.error(USAGE); return 2; }
     try {
       console.log(`mouth_interior teeth: ${await fixTeethDir(sheet)} px painted dark`);
+      return 0;
+    } catch (e) {
+      console.error(`parts: ${(e as Error).message}`);
+      return 1;
+    }
+  }
+  if (cmd === 'fix-tuft') {
+    if (!sheet || outDir || outFile || flags.length) { console.error(USAGE); return 2; }
+    try {
+      console.log(`hair_front tuft base: ${await fixTuftDir(sheet)} px filled`);
       return 0;
     } catch (e) {
       console.error(`parts: ${(e as Error).message}`);

@@ -23,7 +23,7 @@ for (let i = 0; i < n; i++) {
     if (i === 130) m.playMotion('Tilt', 0);
     if (i === 150) m.playExpression('laugh');
     const k = Math.min(1, t / 6), e = k * k * (3 - 2 * k), h = 1150 - 400 * e;
-    window.__setView({ x: 0, y: 20 + 60 * e, width: (h * 16) / 9, height: h });
+    window.__setView({ x: 0, y: 25 + 60 * e, width: (h * 16) / 9, height: h });
     return window.__step(t);
   }, i);
   ff.stdin.write(Buffer.from(png, 'base64'));
