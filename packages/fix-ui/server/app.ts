@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { isPartId, listPartIds, readFolder } from './folder.js';
-import { boxesOf, continueSheet, EditError, openSheet, type Edit, type Flags, type SheetSession } from './sheet.js';
+import { applyEdits, boxesOf, continueSheet, EditError, openSheet, type Edit, type Flags, type SheetSession } from './sheet.js';
 
 export const PORT = 5174;
 /** Largest request body in bytes. Chosen: 50 MB. */
@@ -50,6 +50,28 @@ function parseFlags(v: unknown): Flags {
   return { trimMouthFlicks: f.trimMouthFlicks === true, cleanMouthInterior: f.cleanMouthInterior === true };
 }
 
+/** True when the folder has parts.json or a part PNG. */
+function holdsParts(dir: string): boolean {
+  return fs.existsSync(path.join(dir, 'parts.json')) || (fs.existsSync(dir) && listPartIds(dir).length > 0);
+}
+
+/**
+ * Host and Origin allow-list. The server answers only requests addressed to this server on
+ * localhost, 127.0.0.1 or [::1] at its own port, and only from a page on the same address.
+ * This stops DNS rebinding and cross-site requests. It is not authentication.
+ */
+function allowed(req: http.IncomingMessage): HttpError | undefined {
+  const port = req.socket.localPort;
+  const hosts = [`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`];
+  if (!hosts.includes(String(req.headers.host))) return new HttpError(403, 'bad Host header');
+  const origin = req.headers.origin;
+  if (origin !== undefined && !hosts.some((h) => origin === `http://${h}`)) return new HttpError(403, 'bad Origin header');
+  if (req.method === 'POST' && !/^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')) {
+    return new HttpError(415, 'Content-Type must be application/json');
+  }
+  return undefined;
+}
+
 /** Creates the server (not listening). One session per server. */
 export function createApp(options: AppOptions): http.Server {
   let dir = options.dir;
@@ -57,9 +79,12 @@ export function createApp(options: AppOptions): http.Server {
   /** True after Continue (or when started on a parts folder): the UI shows the parts list. */
   let partsReady = !!options.dir && !options.sheetPath && fs.existsSync(options.dir);
   let initial: Promise<void> | undefined;
+  /** Why the --sheet file could not be opened. Only /api/state reports it. */
+  let initError: string | undefined;
   if (options.sheetPath) {
-    initial = openSheet(fs.readFileSync(options.sheetPath), parseFlags({})).then((s) => { session = s; });
-    initial.catch(() => {});
+    initial = openSheet(fs.readFileSync(options.sheetPath), parseFlags({}))
+      .then((s) => { session = s; })
+      .catch((e) => { initError = (e as Error).message; });
   }
   const need = () => { if (!session) throw new HttpError(409, 'no sheet is open'); return session; };
 
@@ -73,6 +98,7 @@ export function createApp(options: AppOptions): http.Server {
         hasSheet: !!session,
         needsOutDir: !options.sheetPath,
         flags: session?.flags ?? parseFlags({}),
+        ...(initError ? { error: initError } : {}),
       }));
     }
     if (route === 'GET /api/parts') {
@@ -82,7 +108,8 @@ export function createApp(options: AppOptions): http.Server {
     const png = /^GET \/api\/part\/([^/]+)\.png$/.exec(route);
     if (png) {
       if (!dir) throw new HttpError(409, 'no parts folder');
-      const id = decodeURIComponent(png[1]);
+      let id: string;
+      try { id = decodeURIComponent(png[1]); } catch { throw new HttpError(400, 'bad URL encoding'); }
       if (!isPartId(id) || !listPartIds(dir).includes(id)) throw new HttpError(404, 'no such part');
       return send(res, 200, fs.readFileSync(path.join(dir, `${id}.png`)), 'image/png');
     }
@@ -104,13 +131,26 @@ export function createApp(options: AppOptions): http.Server {
       const s = session;
       return send(res, 200, JSON.stringify({ width: s.width, height: s.height, flags: s.flags, boxes: boxesOf(s) }));
     }
+    if (route === 'POST /api/sheet/preview') {
+      // Boxes after the edits, from the same code Continue runs. The client shows these boxes.
+      const body = await readJson(req);
+      const s = need();
+      if (!Array.isArray(body.edits ?? [])) throw new HttpError(400, 'edits must be a list');
+      try {
+        const r = applyEdits(s, (body.edits ?? []) as Edit[]);
+        return send(res, 200, JSON.stringify({ boxes: boxesOf({ ...s, result: r }) }));
+      } catch (e) {
+        if (e instanceof EditError) throw new HttpError(400, e.message);
+        throw e;
+      }
+    }
     if (route === 'POST /api/sheet/continue') {
       const body = await readJson(req);
       const s = need();
       // With --sheet the out-dir is fixed. Otherwise the UI sends the output folder.
       const out = options.sheetPath ? options.dir : typeof body.outDir === 'string' && body.outDir.trim() ? path.resolve(body.outDir.trim()) : undefined;
       if (!out) throw new HttpError(400, 'no output folder');
-      if (fs.existsSync(path.join(out, 'parts.json')) && body.overwrite !== true) throw new HttpError(409, `${out} already holds parts.json`);
+      if (holdsParts(out) && body.overwrite !== true) throw new HttpError(409, `${out} already holds parts`);
       if (!Array.isArray(body.edits ?? [])) throw new HttpError(400, 'edits must be a list');
       try { await continueSheet(s, (body.edits ?? []) as Edit[], out); } catch (e) {
         if (e instanceof EditError) throw new HttpError(400, e.message);
@@ -124,7 +164,10 @@ export function createApp(options: AppOptions): http.Server {
   }
 
   function staticFile(res: http.ServerResponse, pathname: string): void {
-    const rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
+    let rel = 'index.html';
+    if (pathname !== '/') {
+      try { rel = decodeURIComponent(pathname.slice(1)); } catch { throw new HttpError(400, 'bad URL encoding'); }
+    }
     const file = path.resolve(DIST, rel);
     if (!file.startsWith(DIST + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       return send(res, 404, 'not found. Run `npm run build` in packages/fix-ui first.', 'text/plain');
@@ -133,8 +176,13 @@ export function createApp(options: AppOptions): http.Server {
   }
 
   return http.createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://localhost');
-    const run = url.pathname.startsWith('/api/') ? api(req, res, url) : Promise.resolve(staticFile(res, url.pathname));
+    const run = (async () => {
+      const denied = allowed(req);
+      if (denied) throw denied;
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      if (url.pathname.startsWith('/api/')) return api(req, res, url);
+      staticFile(res, url.pathname);
+    })();
     run.catch((e) => {
       if (e instanceof HttpError) return send(res, e.status, JSON.stringify({ error: e.message }));
       console.error(e);

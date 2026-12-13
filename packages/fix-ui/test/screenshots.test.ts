@@ -138,7 +138,7 @@ describe('UI behaviour', () => {
     await rows.filter({ hasText: '(iris)' }).click();
     await rows.filter({ hasText: '(eyewhite)' }).click({ modifiers: ['Shift'] });
     await page.click('[data-testid=merge]');
-    expect(await rows.count()).toBe(7);
+    await expect.poll(() => rows.count()).toBe(7);
     // drop body
     await rows.filter({ hasText: '(body)' }).click();
     await page.click('[data-testid=drop]');
@@ -151,6 +151,35 @@ describe('UI behaviour', () => {
     expect(parts.find((p: any) => p.id === 'brow').bbox).toEqual({ x: 100, y: 100, width: 50, height: 40 });
     expect(parts.some((p: any) => p.id === 'body')).toBe(false);
     expect(fs.existsSync(path.join(out, 'body.png'))).toBe(false);
+  });
+
+  it('review 5: after a box edit, merge keeps on screen the same part Continue writes', async () => {
+    const out = path.join(tmpDir(), 'out');
+    const page = await open({});
+    await page.setInputFiles('#sheet-file', SHEET1);
+    await page.waitForSelector('[data-testid=box-row]');
+    await page.fill('[data-testid=out-dir]', out);
+    const rows = page.locator('[data-testid=box-row]');
+    const sheet = await (await fetch(page.url() + 'api/sheet')).json() as any;
+    const iris = sheet.boxes.find((b: any) => b.label === 'iris'), eye = sheet.boxes.find((b: any) => b.label === 'eyewhite');
+    expect(eye.area).toBeGreaterThan(iris.area); // before the edit the eyewhite is the larger piece
+    // Make the iris box far larger than the eyewhite: the iris becomes the keeper.
+    await rows.filter({ hasText: '(iris)' }).click();
+    for (const [k, v] of [['x', 0], ['y', 0], ['width', 900], ['height', 900]] as const) {
+      await page.fill(`[data-testid=box-${k}]`, String(v));
+      await page.locator(`[data-testid=box-${k}]`).dispatchEvent('change');
+    }
+    await rows.filter({ hasText: '(iris)' }).click();
+    await rows.filter({ hasText: '(eyewhite)' }).click({ modifiers: ['Shift'] });
+    await page.click('[data-testid=merge]');
+    await expect.poll(() => rows.count()).toBe(7);
+    const shown = await rows.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+    expect(shown).toContain(iris.id);
+    expect(shown).not.toContain(eye.id);
+    await page.click('[data-testid=continue]');
+    await page.waitForSelector('[data-testid=part-row]');
+    const parts = JSON.parse(fs.readFileSync(path.join(out, 'parts.json'), 'utf8'));
+    expect(parts.map((p: any) => p.id).sort()).toEqual([...shown].sort());
   });
 
   it('10: the trim flag checkbox is off by default and changes mouth_keyed', async () => {

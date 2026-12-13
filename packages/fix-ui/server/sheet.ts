@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import sharp from 'sharp';
 import { detectPartsWithCrops, writeResult, checkDir, LABELS, type Label } from '../../parts/src/index.js';
 import type { BBox, DetectedPart, DetectResult, PartCrop } from '../../parts/src/types.js';
@@ -119,6 +121,14 @@ export function applyEdits(s: SheetSession, edits: Edit[]): DetectResult {
 /** Writes the parts folder (parts.json and one PNG per part) and runs `parts check` on it. */
 export async function continueSheet(s: SheetSession, edits: Edit[], outDir: string): Promise<void> {
   const result = edits.length ? applyEdits(s, edits) : s.result;
+  // Overwrite replaces the part set: remove PNGs of parts that are not in the result.
+  // *.orig.png files are not parts and stay.
+  if (fs.existsSync(outDir)) {
+    const keep = new Set(result.parts.map((p) => `${p.id}.png`));
+    for (const f of fs.readdirSync(outDir)) {
+      if (f.endsWith('.png') && !f.endsWith('.orig.png') && !keep.has(f)) fs.rmSync(path.join(outDir, f));
+    }
+  }
   await writeResult(outDir, result);
   await checkDir(outDir);
 }

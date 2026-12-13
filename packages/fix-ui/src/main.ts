@@ -35,7 +35,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, 
 }
 
 async function api<T = any>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(path, body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) });
+  const res = await fetch(path, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const json = await res.json();
   if (!res.ok) throw Object.assign(new Error(json.error ?? res.statusText), { status: res.status });
   return json as T;
@@ -265,22 +265,23 @@ function pushEdit(e: Edit): void {
 
 function setBox(b: Box, bbox: BBox): void {
   b.bbox = bbox;
+  b.area = bbox.width * bbox.height; // the server cuts an opaque crop
   pushEdit({ op: 'box', id: b.id, bbox: { ...bbox } });
   render();
 }
 
-function mergeSelected(): void {
-  const sel = boxes.filter((b) => selectedBoxes.has(b.id));
-  if (sel.length < 2) return;
-  // Same rule as the server: largest pixel area gives id, label and confidence.
-  const keep = sel.reduce((a, b) => (b.area > a.area ? b : a));
-  const x0 = Math.min(...sel.map((b) => b.bbox.x)), y0 = Math.min(...sel.map((b) => b.bbox.y));
-  const x1 = Math.max(...sel.map((b) => b.bbox.x + b.bbox.width)), y1 = Math.max(...sel.map((b) => b.bbox.y + b.bbox.height));
-  pushEdit({ op: 'merge', ids: boxes.filter((b) => selectedBoxes.has(b.id)).map((b) => b.id) });
-  keep.bbox = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
-  keep.area = sel.reduce((n, b) => n + b.area, 0);
-  boxes = boxes.filter((b) => b === keep || !selectedBoxes.has(b.id));
-  selectedBoxes = new Set([keep.id]);
+async function mergeSelected(): Promise<void> {
+  const ids = boxes.filter((b) => selectedBoxes.has(b.id)).map((b) => b.id);
+  if (ids.length < 2) return;
+  // The server decides which piece is kept and the merged box, so the screen shows what Continue writes.
+  const merge: Edit = { op: 'merge', ids };
+  try {
+    const r = await api<{ boxes: Box[] }>('/api/sheet/preview', { edits: [...edits, merge] });
+    edits.push(merge);
+    const kept = r.boxes.find((nb) => ids.includes(nb.id));
+    boxes = r.boxes;
+    selectedBoxes = new Set(kept ? [kept.id] : []);
+  } catch (e) { alert((e as Error).message); }
   render();
 }
 

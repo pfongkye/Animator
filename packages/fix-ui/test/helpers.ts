@@ -44,7 +44,7 @@ export async function start(options: AppOptions): Promise<Running> {
     close: () => new Promise((r) => { server.closeAllConnections(); server.close(() => r()); }),
     get: async (p) => (await fetch(base + p)).json(),
     post: async (p, body) => {
-      const res = await fetch(base + p, { method: 'POST', body: JSON.stringify(body) });
+      const res = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       return { status: res.status, json: await res.json() };
     },
   };
