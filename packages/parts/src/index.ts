@@ -11,3 +11,5 @@ export { DEFAULT_RULES, RULE_CODES, INTERIOR_OUTLINE_LUMINANCE, INTERIOR_OUTLINE
 export { computeLayout, placeDir, readPartSizes, HEAD_TO_BODY_RATIO, HAIR_FRONT_HEAD_RATIO, HAIR_FRONT_OVERLAP, CANVAS, type Landmarks, type LayoutEntry, type PlaceResult, type PlaceWarning, type PlaceOptions, type PartSizes } from './place.js';
 export { checkComposedDir, checkChinVDir, measureLipTicks, type ComposedCheck, type ChinVCheck } from './composed.js';
 export { fillChinV, fixChinDir, countOrange } from './chin-fix.js';
+export { fixTeethDir } from './teeth-fix.js';
+export { limitTeeth, TEETH_MAX_HEIGHT } from './mouth-fixes.js';

@@ -150,3 +150,60 @@ export function trimAndPad(p: Canvas, pad: number): { rgba: Uint8Array; width: n
   }
   return { rgba: out, width: ow, height: oh, x: p.x0 + ox0, y: p.y0 + oy0 };
 }
+
+/** mouth_interior: a pixel counts as teeth when red, green and blue are all at or above this. */
+export const TEETH_LIGHT_MIN = 200;
+/** mouth_interior: the teeth band is the rows where at least this share of the widest light row is light. */
+export const TEETH_ROW_SHARE = 0.5;
+/** mouth_interior: a pixel is the dark interior when its luminance is under this. Chosen 110 (fox-parts-v3 interior: 68). */
+export const TEETH_DARK_MAX = 110;
+/** mouth_interior: tallest teeth band, as a share of the part width. Chosen 0.07 (fox-parts-v3: 18 of 260 rows, from 34). */
+export const TEETH_MAX_HEIGHT = 0.07;
+
+/**
+ * Shortens the teeth band at the top of mouth_interior so the dark interior shows under the teeth at a small opening.
+ * Iki cuts `mouth_teeth` from the light band and clips it to `mouth_inner`. It has keyforms at MouthOpenY 0 and 1 only, so
+ * at 0.3 it already shows at nearly full height and fills the whole opening with flat white. A band of at most
+ * TEETH_MAX_HEIGHT of the part width leaves part of the opening dark at 0.3. Pixels from the limit down to the first dark pixel of the column
+ * (the pale rows under the band included) take one colour, the mean of those dark pixels. A band at or under the limit is not changed,
+ * so the fix can run twice. Returns the number of pixels changed.
+ */
+export function limitTeeth(p: Canvas): number {
+  const { rgba, w, h } = p;
+  const light = (i: number) => rgba[i + 3] >= 128 && rgba[i] >= TEETH_LIGHT_MIN && rgba[i + 1] >= TEETH_LIGHT_MIN && rgba[i + 2] >= TEETH_LIGHT_MIN;
+  const counts: number[] = [];
+  for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x++) if (light((y * w + x) * 4)) n++; counts.push(n); }
+  const peak = Math.max(...counts);
+  if (!peak) return 0;
+  const rows = counts.map((n) => n >= peak * TEETH_ROW_SHARE);
+  const top = rows.indexOf(true);
+  let bottom = top;
+  while (bottom + 1 < h && rows[bottom + 1]) bottom++;
+  const limit = Math.round(w * TEETH_MAX_HEIGHT);
+  if (bottom - top + 1 <= limit) return 0;
+  const cut = top + limit;
+  const lum = (i: number) => 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
+  // Per column: the first opaque pixel under the cut with luminance under TEETH_DARK_MAX is the dark interior.
+  const srcs: number[] = [];
+  for (let x = 0; x < w; x++) {
+    srcs.push(-1);
+    for (let y = cut; y < h; y++) { const i = (y * w + x) * 4; if (rgba[i + 3] >= 128 && lum(i) < TEETH_DARK_MAX) { srcs[x] = y; break; } }
+  }
+  // One colour for the whole fill, the mean of those pixels. Per column colours leave streaks.
+  const mean = [0, 0, 0];
+  let n = 0;
+  srcs.forEach((y, x) => { if (y < 0) return; for (let c = 0; c < 3; c++) mean[c] += rgba[(y * w + x) * 4 + c]; n++; });
+  if (!n) return 0;
+  const fill = mean.map((v) => Math.round(v / n));
+  let changed = 0;
+  for (let x = 0; x < w; x++) {
+    if (srcs[x] < 0) continue;
+    for (let y = cut; y < srcs[x]; y++) {
+      const d = (y * w + x) * 4;
+      if (rgba[d + 3] < 128) continue;
+      for (let c = 0; c < 3; c++) rgba[d + c] = fill[c];
+      changed++;
+    }
+  }
+  return changed;
+}
