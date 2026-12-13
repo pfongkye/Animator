@@ -24,7 +24,7 @@ Rounds 3-5 in [lab/FINDINGS.md](../lab/FINDINGS.md) showed that better prompts f
 3. Fix automatically what can be fixed: trimming, outline removal, background-edge cleanup (done by hand in rounds 4-5). ([specs/M1-part-fixes.md](../specs/M1-part-fixes.md))
 4. Work out placement and proportions from the reference picture. This replaces the hand layout overrides of rounds 4-5. ([specs/M1-placement.md](../specs/M1-placement.md))
 5. Regenerate only the failing parts, with a targeted prompt per part and the reference attached, through the image API.
-6. Character fix, in a local web UI ([specs/M1b-character-fix-ui.md](../specs/M1b-character-fix-ui.md)). The novice loads a parts folder and sees each failing part with its check results drawn on it. Approval is the last action of this step.
+6. Character fix, in a local web UI ([specs/M1b-character-fix-ui.md](../specs/M1b-character-fix-ui.md)). The novice loads a whole sheet (the UI cuts it with `parts detect`) or a parts folder, and sees each failing part with its check results drawn on it. The novice can approve with known problems. Each one needs a typed reason, is shown before approval and stays marked afterwards. Approval is the last action of this step.
    - Manual mode: edit a part by hand (erase, paint, move, scale) and edit the `layout.json` values. After each save the checks rerun and a composed preview updates.
    - AI-guided mode: each failure is shown in plain words with a proposed fix. The fix is either an automatic pixel fix from `parts fix` or a targeted redraw prompt (step 5), with a before/after preview. The novice accepts, rejects or edits the proposal.
 
