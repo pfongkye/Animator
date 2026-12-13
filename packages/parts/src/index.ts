@@ -12,5 +12,5 @@ export { computeLayout, placeDir, readPartSizes, HEAD_TO_BODY_RATIO, HAIR_FRONT_
 export { checkComposedDir, checkChinVDir, measureLipTicks, type ComposedCheck, type ChinVCheck } from './composed.js';
 export { fillChinV, fixChinDir, countOrange } from './chin-fix.js';
 export { fixTeethDir } from './teeth-fix.js';
-export { crownRows, fillTuftBase, fixTuftDir, tuftFloor, TUFT_EDGE_SLOPE, TUFT_OUTLINE_RADIUS, TUFT_TURN_MARGIN } from './tuft-fix.js';
+export { crownRows, fillTuftBase, fixTuftDir, tuftFloor, TUFT_OUTLINE_RADIUS, TUFT_SIDE_RUN } from './tuft-fix.js';
 export { limitTeeth, TEETH_MAX_HEIGHT } from './mouth-fixes.js';

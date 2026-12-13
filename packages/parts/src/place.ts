@@ -58,6 +58,8 @@ export interface PlaceOptions {
   fullBody?: boolean;
   /** Put nose and mouth at their landmark box centres, full landmark width, and keep the skull-top rule for hair_front (the round 4 and 5 layouts). Default false. */
   boxCentred?: boolean;
+  /** Also write a `hair_back` entry on the frame of `hair_front`, for the tuft drawn behind the face (`parts fix-tuft` writes hair_back.png). Default false. */
+  hairBack?: boolean;
 }
 
 const extent = (pts: Pt[], i: 0 | 1): [number, number] => [Math.min(...pts.map((p) => p[i])), Math.max(...pts.map((p) => p[i]))];
@@ -178,6 +180,9 @@ export function computeLayout(parts: PartSizes, landmarks: Landmarks, options: P
       put('hair_front', 'hair_front', (x0 + x1) / 2, cy, w);
     }
   }
+
+  // The tuft is drawn behind the face as hair_back (made from hair_front.png by `parts fix-tuft`), on the same frame as hair_front.
+  if (options.hairBack && layout.hair_front) layout.hair_back = { ...layout.hair_front, src: 'hair_back.png' };
 
   // Body: width is head width over the ratio. Top at or above neckTopY.
   if (!skull?.length || landmarks.neckTopY === undefined) warn('body', 'no landmark');

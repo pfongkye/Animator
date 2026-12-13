@@ -15,12 +15,10 @@ const OUTLINE_RED_MAX = 160;
 const BOTTOM_MARGIN = 3;
 
 /**
- * Rows the fill may add per column of distance from the first or last opaque column. Chosen: 2. The outer lobes of the tuft slope 1 to 2 rows per column,
- * so the new side edges continue the silhouette at the same slant and no vertical side or box corner appears.
+ * Columns over which each side of the fill rises from the wing tip to the head crown. Chosen: 24. The side follows a quadratic ease-out, so it leaves the wing tip steeply
+ * and meets the crown level with a horizontal tangent, a concave curve with no slanted leg and no corner.
  */
-export const TUFT_EDGE_SLOPE = 2;
-/** Rows added to the floor of the columns that end above the centre column, for the pixels the head moves under the tuft at turn +/-30. Chosen: 4 (3 canvas px). */
-export const TUFT_TURN_MARGIN = 4;
+export const TUFT_SIDE_RUN = 24;
 /** Radius in part px of the outline drawn along the new edges. Chosen: 2.5 (about 3 px thick). */
 export const TUFT_OUTLINE_RADIUS = 2.5;
 
@@ -35,11 +33,11 @@ export function tuftFloor(crownY: (number | null)[], hair: LayoutEntry, hairH: n
 }
 
 /**
- * Fills the space between the tuft and the head crown in `hair_front.png`. The part ends in strands: the lowest point is near the centre and the lobes beside it end up to 48 px higher,
- * so the background shows between the tuft and the head outline. Each column with opaque pixels is filled, from its first opaque row down to `floor[x]` (the crown plus the placement overlap, plus TUFT_TURN_MARGIN for the columns that end above the centre column),
- * but not below a line that rises TUFT_EDGE_SLOPE rows per column from the last opaque row of the outermost columns, which keeps the side edges slanted like the silhouette.
+ * Fills the space between the tuft and the head in the part that is drawn behind the face (`hair_back`). The source part ends in strands: the lowest point is near the centre and the lobes beside it end up to 48 px higher.
+ * Each column with opaque pixels is filled from its first opaque row down to the bottom of the part (BOTTOM_MARGIN rows clear), except within TUFT_SIDE_RUN columns of the outer columns,
+ * where the bottom follows a concave curve from the last opaque row of the outer column to `floor[x]` (the crown plus the placement overlap). Everything below the crown is covered by the face plate, so no bottom edge shows.
  * Painted pixels are the mean body colour, and those within TUFT_OUTLINE_RADIUS of a transparent pixel get the outline colour (the mean of the dark opaque pixels of the part).
- * The centre column does not change, so `baseY` and the placement stay. A second run changes 0 px. Returns the number of pixels painted.
+ * The centre column keeps its pixels, so `baseY` and the placement stay. A second run changes 0 px. Returns the number of pixels painted.
  */
 export function fillTuftBase(img: PartImage, floor: number[]): number {
   const { rgba, width: w, height: h } = img;
@@ -55,10 +53,14 @@ export function fillTuftBase(img: PartImage, floor: number[]): number {
   if (!fill || !line) return 0;
   const cols = [...Array(w).keys()].filter((x) => last(x) >= 0);
   const first = cols[0], end = cols[cols.length - 1];
-  const centre = last(Math.floor(w / 2));
   const painted: number[] = [];
   for (const x of cols) {
-    const bottom = Math.min(floor[x] + (last(x) < centre ? TUFT_TURN_MARGIN : 0), h - 1 - BOTTOM_MARGIN, last(first) + TUFT_EDGE_SLOPE * (x - first), last(end) + TUFT_EDGE_SLOPE * (end - x));
+    const left = x - first <= end - x;
+    const edgeRow = left ? last(first) : last(end);
+    const t = Math.min(1, Math.min(x - first, end - x) / TUFT_SIDE_RUN);
+    const target = Math.max(floor[x], edgeRow);
+    const curve = Math.round(edgeRow + (target - edgeRow) * (1 - (1 - t) * (1 - t)));
+    const bottom = t >= 1 ? h - 1 - BOTTOM_MARGIN : Math.min(curve, h - 1 - BOTTOM_MARGIN);
     let top = 0;
     while (a(x, top) <= OPAQUE) top++;
     for (let y = top; y <= bottom; y++) if (a(x, y) <= OPAQUE) painted.push(y * w + x);
@@ -102,15 +104,15 @@ export function crownRows(face: PartImage, faceEntry: LayoutEntry, hair: LayoutE
 }
 
 /**
- * Reads layout.json (as written by `parts place`) and rewrites hair_front.png in `partsDir` with the base filled down to the head crown (see `fillTuftBase`).
+ * Reads layout.json (as written by `parts place`) and writes hair_back.png in `partsDir` from hair_front.png with the base filled behind the head (see `fillTuftBase`). hair_front.png is not changed.
  * Returns the number of pixels painted.
  */
 export async function fixTuftDir(partsDir: string, layoutFile: string): Promise<number> {
   const { layout } = JSON.parse(fs.readFileSync(layoutFile, 'utf8')) as { layout: Record<string, LayoutEntry> };
   const faceEntry = layout.face, hairEntry = layout.hair_front;
   if (!faceEntry || !hairEntry) throw new Error('layout has no face or hair_front entry');
-  const file = path.join(partsDir, 'hair_front.png');
-  const img = await loadPng(file);
+  const img = await loadPng(path.join(partsDir, 'hair_front.png'));
+  const file = path.join(partsDir, 'hair_back.png');
   const floor = tuftFloor(crownRows(await loadPng(path.join(partsDir, 'face.png')), faceEntry, hairEntry, img.width), hairEntry, img.height);
   const n = fillTuftBase(img, floor);
   if (n) await sharp(Buffer.from(img.rgba), { raw: { width: img.width, height: img.height, channels: 4 } }).png().toFile(file);

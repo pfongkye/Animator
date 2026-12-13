@@ -8,15 +8,15 @@ import { fixTeethDir } from './teeth-fix.js';
 import { fixTuftDir } from './tuft-fix.js';
 import { checkChinVDir, checkComposedDir } from './composed.js';
 
-const USAGE = 'usage: parts detect <sheet> <out-dir> [--trim-mouth-flicks] [--clean-mouth-interior]\n       parts check <parts-dir>\n       parts fix <parts-dir>\n       parts check-composed <layers-dir>\n       parts fix-chin <parts-dir> <layout.json>\n       parts fix-teeth <parts-dir>\n       parts fix-tuft <parts-dir> <layout.json>\n       parts place <parts-dir> <landmarks.json> <out-layout.json> [--full-body]';
+const USAGE = 'usage: parts detect <sheet> <out-dir> [--trim-mouth-flicks] [--clean-mouth-interior]\n       parts check <parts-dir>\n       parts fix <parts-dir>\n       parts check-composed <layers-dir>\n       parts fix-chin <parts-dir> <layout.json>\n       parts fix-teeth <parts-dir>\n       parts fix-tuft <parts-dir> <layout.json>\n       parts place <parts-dir> <landmarks.json> <out-layout.json> [--full-body] [--hair-back]';
 
 export async function main(argv: string[]): Promise<number> {
   const flags = argv.filter((a) => a.startsWith('--'));
   const [cmd, sheet, outDir, outFile, ...extra] = argv.filter((a) => !a.startsWith('--'));
   if (cmd === 'place') {
-    if (!sheet || !outDir || !outFile || extra.length || flags.some((f) => f !== '--full-body')) { console.error(USAGE); return 2; }
+    if (!sheet || !outDir || !outFile || extra.length || flags.some((f) => f !== '--full-body' && f !== '--hair-back')) { console.error(USAGE); return 2; }
     try {
-      const { warnings } = await placeDir(sheet, outDir, outFile, { fullBody: flags.includes('--full-body') });
+      const { warnings } = await placeDir(sheet, outDir, outFile, { fullBody: flags.includes('--full-body'), hairBack: flags.includes('--hair-back') });
       for (const w of warnings) console.log(`${w.role}: ${w.message}`);
       if (!warnings.length) console.log(`wrote ${outFile}`);
       return warnings.length ? 1 : 0;
@@ -48,7 +48,7 @@ export async function main(argv: string[]): Promise<number> {
   if (cmd === 'fix-tuft') {
     if (!sheet || !outDir || outFile || flags.length) { console.error(USAGE); return 2; }
     try {
-      console.log(`hair_front tuft base: ${await fixTuftDir(sheet, outDir)} px filled`);
+      console.log(`hair_back tuft: ${await fixTuftDir(sheet, outDir)} px filled`);
       return 0;
     } catch (e) {
       console.error(`parts: ${(e as Error).message}`);

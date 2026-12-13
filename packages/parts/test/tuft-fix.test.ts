@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadPng } from '../src/check-dir.js';
 import type { PartImage } from '../src/checks.js';
-import { crownRows, fillTuftBase, tuftFloor, TUFT_EDGE_SLOPE, TUFT_OUTLINE_RADIUS, TUFT_TURN_MARGIN } from '../src/tuft-fix.js';
+import { crownRows, fillTuftBase, tuftFloor, TUFT_OUTLINE_RADIUS, TUFT_SIDE_RUN } from '../src/tuft-fix.js';
 import { HAIR_FRONT_OVERLAP } from '../src/place.js';
 import fs from 'node:fs';
 
@@ -28,27 +28,36 @@ function tuft(): PartImage {
 const FLOOR = Array(41).fill(45);
 
 describe('fillTuftBase', () => {
-  it('fills down to the floor, keeps the centre column and the edge columns, slants the sides and fills pockets', () => {
+  it('fills every column to the bottom margin past the side run, keeps the centre column, curves the sides and fills pockets', () => {
     const img = tuft();
     const n = fillTuftBase(img, FLOOR);
     expect(n).toBeGreaterThan(0);
     expect(lastRow(img, 20)).toBe(49);
     expect(lastRow(img, 0)).toBe(29);
     expect(lastRow(img, 40)).toBe(29);
-    expect(lastRow(img, 1)).toBe(29 + TUFT_EDGE_SLOPE);
-    expect(lastRow(img, 10)).toBe(45 + TUFT_TURN_MARGIN);
-    expect(lastRow(img, 30)).toBe(45 + TUFT_TURN_MARGIN);
+    // 41 columns: the side run is TUFT_SIDE_RUN (24) columns, so the columns 20 and 21 away from both ends are past it only in the centre
+    expect(lastRow(img, 10)).toBeGreaterThan(lastRow(img, 1));
+    expect(lastRow(img, 1)).toBeGreaterThan(29);
     expect(alpha(img, 10, 20)).toBe(255);
-    for (let x = 1; x < 41; x++) expect(Math.abs(lastRow(img, x) - lastRow(img, x - 1))).toBeLessThanOrEqual(TUFT_EDGE_SLOPE);
+    // concave: rows added per column fall from the wing tip towards the crown
+    const rise = (x: number) => lastRow(img, x) - lastRow(img, x - 1);
+    expect(rise(2)).toBeGreaterThan(rise(19));
+    expect(TUFT_SIDE_RUN).toBe(24);
   });
 
-  it('draws the outline colour on the new edges only, and keeps the old outline', () => {
+  it('fills a wide part to the bottom margin with no seam between strands', () => {
+    const img = { rgba: new Uint8Array(101 * 60 * 4), width: 101, height: 60 };
+    for (let y = 0; y < 30; y++) for (let x = 0; x < 101; x++) img.rgba.set(ORANGE, (y * 101 + x) * 4);
+    for (let y = 30; y < 40; y++) img.rgba.set(DARK, (y * 101 + 30) * 4), img.rgba.set(DARK, (y * 101 + 70) * 4);
+    fillTuftBase(img, Array(101).fill(40));
+    for (let x = 25; x <= 75; x++) expect(lastRow(img, x)).toBe(56);
+    for (let x = 25; x <= 75; x++) for (let y = 0; y <= 56; y++) expect(alpha(img, x, y)).toBeGreaterThan(8);
+  });
+
+  it('draws the outline colour on the new side edges and keeps the old outline', () => {
     const img = tuft();
     fillTuftBase(img, FLOOR);
-    const bottom = 45 + TUFT_TURN_MARGIN;
-    expect(px(img, 15, bottom)).toEqual(DARK);
-    expect(px(img, 15, bottom - 1)).toEqual(DARK);
-    expect(px(img, 15, bottom - Math.ceil(TUFT_OUTLINE_RADIUS) - 1)).toEqual(ORANGE);
+    expect(px(img, 1, lastRow(img, 1))).toEqual(DARK);
     expect(px(img, 15, 29)).toEqual(DARK);
     expect(px(img, 15, 10)).toEqual(ORANGE);
   });
@@ -75,27 +84,36 @@ describe('tuftFloor', () => {
   });
 });
 
-describe('committed hair_front.png', () => {
-  it('has no gap to the head crown and no vertical side', async () => {
-    const hair = await loadPng(path.join(V3, 'parts/hair_front.png'));
+describe('committed hair_back.png and layout', () => {
+  it('is drawn as hair_back behind the face: layout has hair_back on the hair_front frame, rig-args lists hair_back and not hair_front', () => {
+    const { layout } = JSON.parse(fs.readFileSync(path.join(V3, 'layout.json'), 'utf8'));
+    expect(layout.hair_back).toEqual({ ...layout.hair_front, src: 'hair_back.png' });
+    const rig = JSON.parse(fs.readFileSync(path.join(V3, 'rig-args.json'), 'utf8')).layers.map((l: { path: string }) => path.basename(l.path));
+    expect(rig).toContain('hair_back.png');
+    expect(rig).not.toContain('hair_front.png');
+  });
+
+  it('fills the notches and the wing triangles down to the crown, with no vertical side and no gap under the strands', async () => {
+    const hair = await loadPng(path.join(V3, 'parts/hair_back.png'));
+    const src = await loadPng(path.join(V3, 'parts/hair_front.png'));
     const face = await loadPng(path.join(V3, 'parts/face.png'));
     const { layout } = JSON.parse(fs.readFileSync(path.join(V3, 'layout.json'), 'utf8'));
     const floor = tuftFloor(crownRows(face, layout.face, layout.hair_front, hair.width), layout.hair_front, hair.height);
     const cols = [...Array(hair.width).keys()].filter((x) => lastRow(hair, x) >= 0);
-    const centre = lastRow(hair, Math.floor(hair.width / 2));
-    // 1. every column 30 px or more from the sides reaches the crown floor
-    const inner = cols.filter((x) => x - cols[0] >= 45 && cols[cols.length - 1] - x >= 45);
-    expect(inner.length).toBeGreaterThan(50);
-    for (const x of inner) expect(lastRow(hair, x)).toBeGreaterThanOrEqual(floor[x]);
-    // 2. the lowest row of the centre column is unchanged (baseY, layout)
-    expect(centre).toBe(111);
-    // 3. no vertical side: beyond the 6 outermost columns (the curve of the old silhouette) neighbouring columns differ by at most the edge slope plus 1
-    const step = (i: number) => Math.abs(lastRow(hair, cols[i]) - lastRow(hair, cols[i - 1]));
-    for (let i = 6; i < 40; i++) expect(step(i)).toBeLessThanOrEqual(TUFT_EDGE_SLOPE + 1);
-    for (let i = cols.length - 40; i < cols.length - 6; i++) expect(step(i)).toBeLessThanOrEqual(TUFT_EDGE_SLOPE + 1);
-    // 4. the new bottom edge carries the dark outline colour
-    const x = inner[Math.floor(inner.length / 2) - 8];
-    const p = px(hair, x, lastRow(hair, x));
-    expect(p[0]).toBeLessThan(160);
+    // the source part is unchanged: the centre column ends at row 111 (baseY, layout)
+    expect(lastRow(src, Math.floor(src.width / 2))).toBe(111);
+    // the centre column keeps its pixels down to row 111 and is extended behind the face below it
+    expect(lastRow(hair, Math.floor(hair.width / 2))).toBeGreaterThanOrEqual(hair.height - 4);
+    // every column TUFT_SIDE_RUN or more from the sides reaches the bottom margin (3 rows clear), so nothing shows between the strands and the crown
+    const inner = cols.filter((x) => x - cols[0] >= TUFT_SIDE_RUN && cols[cols.length - 1] - x >= TUFT_SIDE_RUN);
+    expect(inner.length).toBeGreaterThan(80);
+    for (const x of inner) expect(lastRow(hair, x)).toBeGreaterThanOrEqual(hair.height - 4);
+    // every column reaches the crown floor
+    for (const x of cols) expect(lastRow(hair, x)).toBeGreaterThanOrEqual(Math.min(floor[x], lastRow(src, x) + 1) - 1);
+    // the outer column is not extended: it keeps the source row
+    expect(lastRow(hair, cols[0])).toBe(lastRow(src, cols[0]));
+    // the sides rise as a curve: the bottom row of the 4th column from each end is at least 8 rows below the outer column
+    expect(lastRow(hair, cols[4]) - lastRow(hair, cols[0])).toBeGreaterThanOrEqual(8);
+    expect(lastRow(hair, cols[cols.length - 5]) - lastRow(hair, cols[cols.length - 1])).toBeGreaterThanOrEqual(8);
   });
 });

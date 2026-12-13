@@ -1,3 +1,4 @@
+/projects/sandbox/animation-lab/chars/fox-parts-v3/layers/hair_back.png
 /projects/sandbox/animation-lab/chars/fox-parts-v3/layers/body.png
 /projects/sandbox/animation-lab/chars/fox-parts-v3/layers/face.png
 /projects/sandbox/animation-lab/chars/fox-parts-v3/layers/nose.png
@@ -26,6 +27,7 @@ brow_R        108x36      420,438        426,433       420/644/366/626
 eye_L         128x91      670,529        661,530       484/525/606/366
 eye_R         129x91      430,526        438,527       481/528/366/605
 face          636x639     550,541        550,552       222/239/232/232
+hair_back     127x96      550,329        550,329       281/723/487/486
 hair_front    127x96      550,329        551,321       281/723/487/486
 iris_L        68x68       662,530        662,529       496/536/628/404
 iris_R        62x62       438,527        438,526       496/542/407/631
@@ -36,7 +38,7 @@ lash_lower_R  110x45      439,549        440,553       527/528/384/606
 lip_lower     166x86      543,736        549,756       693/321/460/474
 lip_upper     218x20      550,679        549,678       669/411/441/441
 mouth_inner   203x80      550,714        550,710       674/346/449/448
-mouth_teeth   147x23      551,686        550,688       675/402/478/475
+mouth_teeth   147x14      551,682        550,684       675/411/478/475
 mouth_tongue  111x28      550,733        550,731       719/353/495/494
 nose          97x104      550,626        550,608       574/422/502/501
 
@@ -44,4 +46,4 @@ lips: opening 203 px wide, 79 px tall at its centre under a 6 px line — no sli
 
 # checks
 
-- hair_back: missing — without it the silhouette is flat behind the face.
+all geometry checks passed
