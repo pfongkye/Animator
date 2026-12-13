@@ -95,3 +95,10 @@ export async function checkWith(dir: string, id: string, image: PartImage): Prom
   const checks = checkImages(l.parts, l.images);
   return { checks, parts: toInfo(l, checks) };
 }
+
+/** Checks the folder as it is, in memory. Same checks as `checkWith` without a replaced image. */
+export async function checkFolder(dir: string): Promise<{ checks: PartCheck[]; parts: PartInfo[] }> {
+  const l = await load(dir);
+  const checks = checkImages(l.parts, l.images);
+  return { checks, parts: toInfo(l, checks) };
+}

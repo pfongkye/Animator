@@ -17,6 +17,14 @@ type Edit =
   | { op: 'merge'; ids: string[] }
   | { op: 'box'; id: string; bbox: BBox };
 
+interface Step { name: string; status: 'run' | 'skipped' | 'failed'; reason?: string; note?: string }
+interface ComposedRow { rule: string; passed: boolean; measured: number; limit: number; message: string }
+interface Pipeline { steps: Step[]; iki: { installed: boolean }; composed: ComposedRow[]; preview: boolean; seconds: number }
+interface LayoutRow { role: string; src: string; cx: number; cy: number; w: number }
+const LAYOUT_FIELDS = ['cx', 'cy', 'w'] as const;
+/** Panel text when Iki is missing. Exact text from the spec. */
+const NO_IKI_TEXT = 'Iki not installed, no composed preview';
+
 const canvas = $<HTMLCanvasElement>('canvas');
 const ctx = canvas.getContext('2d')!;
 const panel = $('panel'), list = $('list'), hint = $('hint'), status = $('status');
@@ -36,6 +44,16 @@ let selectedBoxes = new Set<string>();
 let outDir = '';
 let busy = false;
 let message = '';
+// pipeline and layout (the after-save steps and the layout editor)
+let ikiInstalled = true;
+let pipe: Pipeline | undefined;
+let pipeBusy = false;
+let layoutRows: LayoutRow[] = [];
+let layoutFile: string | null = null;
+let layoutDraft = new Map<string, Partial<Record<(typeof LAYOUT_FIELDS)[number], string>>>();
+let layoutError = '';
+let layoutEl: HTMLElement | undefined;
+let layoutOpen = false;
 
 const flagTrim = $<HTMLInputElement>('flag-trim'), flagClean = $<HTMLInputElement>('flag-clean');
 
@@ -113,6 +131,7 @@ async function loadParts(): Promise<void> {
   const r = await api<{ dir: string; parts: PartInfo[] }>('/api/parts');
   parts = r.parts;
   view = 'parts';
+  await loadLayout();
   if (selectedPart && !parts.some((p) => p.id === selectedPart)) selectedPart = undefined;
   render();
   if (selectedPart) await selectPart(selectedPart);
@@ -130,7 +149,7 @@ const OVERLAY_RULES = new Set(['edge-touch']);
 function renderPartPanel(): void {
   panel.replaceChildren();
   const p = parts.find((q) => q.id === selectedPart);
-  if (!p) { panel.append(h('p', { class: 'note' }, 'Select a part to see its checks.')); return; }
+  if (!p) { panel.append(h('p', { class: 'note' }, 'Select a part to see its checks.')); appendFolderPanels(); return; }
   panel.append(
     h('h2', {}, p.id, ' ', h('span', { class: `badge ${p.passed ? 'pass' : 'fail'}` }, p.passed ? 'pass' : 'fail')),
     h('p', { class: 'note' }, `label ${p.label}, ${p.width} x ${p.height} px`),
@@ -150,6 +169,118 @@ function renderPartPanel(): void {
   }
   if (editor.isDirty(p.id)) panel.append(h('p', { class: 'note', dataset: { testid: 'unsaved' } }, 'Unsaved edits. The checks above are from the last save.'));
   panel.append(editor.panel);
+  appendFolderPanels();
+}
+
+// ---------- preview and layout ----------
+const previewText = (): string => pipeBusy ? 'Updating the preview...'
+  : !ikiInstalled ? NO_IKI_TEXT
+  : pipe?.steps.find((st) => st.name === 'compose' && st.status === 'failed') ? 'Compose failed, no composed preview'
+  : pipe?.steps.find((st) => st.name === 'compose' && st.status === 'skipped') ? `No composed preview: ${pipe.steps.find((st) => st.name === 'compose')!.reason}`
+  : pipe?.preview ? 'Composed preview updated' : 'no composed preview yet';
+
+async function applyPipeline(p: Pipeline): Promise<void> {
+  pipe = p;
+  ikiInstalled = p.iki.installed;
+  let img: HTMLImageElement | undefined;
+  if (p.preview) {
+    img = new Image();
+    img.src = `/api/preview.png?t=${Date.now()}`;
+    try { await img.decode(); } catch { img = undefined; }
+  }
+  editor.setPreview(img, previewText());
+  render();
+}
+
+async function runPipeline(request: () => Promise<{ pipeline?: Pipeline } & Record<string, any>>): Promise<void> {
+  pipeBusy = true; editor.setPreview(undefined, previewText()); render();
+  try {
+    const r = await request();
+    pipeBusy = false;
+    await applyPipeline((r.pipeline ?? r) as Pipeline);
+  } catch (e) {
+    pipeBusy = false;
+    status.textContent = (e as Error).message;
+    editor.setPreview(undefined, previewText());
+    render();
+  }
+}
+
+function renderPreviewPanel(): HTMLElement {
+  const rows = (pipe?.composed ?? []).map((c) => h('div', { class: c.passed ? 'composed-ok' : 'failure', dataset: { testid: c.passed ? 'composed-ok' : 'composed-row', rule: c.rule } },
+    h('b', {}, `${c.rule} ${c.passed ? 'ok' : 'fail'}`),
+    h('span', {}, c.message),
+    h('span', { class: 'nums', dataset: { testid: 'composed-measured' } }, `measured ${c.measured}, limit ${c.limit}`)));
+  const steps = (pipe?.steps ?? []).map((st) => h('li', { dataset: { testid: 'step', step: st.name, status: st.status } }, `${st.name}: ${st.status}${st.reason ? `, ${st.reason}` : ''}${st.note ? ` (${st.note})` : ''}`));
+  return h('div', { class: 'tools', dataset: { testid: 'preview-panel' } },
+    h('h2', {}, 'Composed preview'),
+    h('p', { dataset: { testid: 'preview-status' } }, previewText()),
+    ...rows,
+    ...(steps.length ? [h('details', {}, h('summary', {}, 'After-save steps'), h('ul', { class: 'steps', dataset: { testid: 'steps' } }, ...steps))] : []),
+    h('div', { class: 'actions' }, h('button', { type: 'button', disabled: pipeBusy, dataset: { testid: 'update-preview' }, onclick: () => void runPipeline(() => api('/api/pipeline', {})) }, 'Update preview')),
+  );
+}
+
+function buildLayoutPanel(): HTMLElement | undefined {
+  if (!layoutRows.length) return undefined;
+  const grid = h('div', { class: 'layout-grid' }, h('span', {}), ...LAYOUT_FIELDS.map((k) => h('span', { class: 'note' }, k)));
+  for (const r of layoutRows) {
+    grid.append(h('span', { class: 'role', title: r.src }, r.role));
+    for (const k of LAYOUT_FIELDS) {
+      const input = h('input', { type: 'number', step: 1, value: String(r[k]), dataset: { testid: `${r.role}.${k}` } });
+      input.addEventListener('input', () => {
+        const d = layoutDraft.get(r.role) ?? {};
+        if (input.value === String(r[k])) delete d[k]; else d[k] = input.value;
+        layoutDraft.set(r.role, d);
+        if (!Object.keys(d).length) layoutDraft.delete(r.role);
+        const b = layoutEl?.querySelector<HTMLButtonElement>('[data-testid=layout-save]');
+        if (b) b.disabled = pipeBusy || !layoutDraft.size;
+      });
+      grid.append(input);
+    }
+  }
+  const err = h('p', { class: 'err', dataset: { testid: 'layout-error' } }, layoutError);
+  const el = h('details', { class: 'tools', dataset: { testid: 'layout-editor' } },
+    h('summary', {}, `Layout (${layoutRows.length} roles, ${layoutFile})`),
+    grid, err,
+    h('div', { class: 'actions' }, h('button', { type: 'button', disabled: true, dataset: { testid: 'layout-save' }, onclick: () => void saveLayout() }, 'Save layout')),
+    h('p', { class: 'note' }, 'Positions in canvas px. Saving writes layout.json and updates the preview.'));
+  el.open = layoutOpen;
+  el.addEventListener('toggle', () => { layoutOpen = el.open; });
+  return el;
+}
+
+async function loadLayout(): Promise<void> {
+  const r = await api<{ file: string | null; rows: LayoutRow[] }>('/api/layout');
+  layoutRows = r.rows; layoutFile = r.file; layoutDraft = new Map(); layoutError = '';
+  layoutEl = buildLayoutPanel();
+}
+
+async function saveLayout(): Promise<void> {
+  const body: Record<string, Record<string, number>> = {};
+  for (const [role, d] of layoutDraft) body[role] = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, Number(v)]));
+  layoutError = '';
+  pipeBusy = true; editor.setPreview(undefined, previewText()); render();
+  try {
+    const r = await api<{ file: string; rows: LayoutRow[]; pipeline: Pipeline }>('/api/layout', { layout: body });
+    layoutRows = r.rows; layoutFile = r.file; layoutDraft = new Map(); layoutEl = buildLayoutPanel();
+    pipeBusy = false;
+    await applyPipeline(r.pipeline);
+  } catch (e) {
+    pipeBusy = false; layoutError = (e as Error).message;
+    layoutEl?.querySelector('[data-testid=layout-error]')!.replaceChildren(layoutError);
+    editor.setPreview(undefined, previewText());
+    render();
+  }
+}
+
+function appendFolderPanels(): void {
+  panel.append(renderPreviewPanel());
+  if (layoutEl) {
+    const b = layoutEl.querySelector<HTMLButtonElement>('[data-testid=layout-save]');
+    if (b) b.disabled = pipeBusy || !layoutDraft.size;
+    panel.append(layoutEl);
+  }
 }
 
 function renderPartsList(): void {
@@ -397,12 +528,16 @@ window.addEventListener('resize', draw);
 async function init(): Promise<void> {
   editor.init({
     onChange: render,
-    onSaved: (p) => { parts = p; render(); },
+    onSaved: (p, pl) => { parts = p; render(); void applyPipeline(pl as Pipeline); },
+    onSaving: (saving) => { pipeBusy = saving; editor.setPreview(undefined, previewText()); render(); },
     status: (t) => { status.textContent = t; },
   });
   const state = await api<{ view: string; hasSheet: boolean; needsOutDir: boolean }>('/api/state');
   needsOutDir = state.needsOutDir;
   try {
+    const pl = await api<{ iki: { installed: boolean }; last: Pipeline | null }>('/api/pipeline');
+    ikiInstalled = pl.iki.installed;
+    editor.setPreview(undefined, previewText());
     if (state.view === 'sheet') await loadSheet();
     else if (state.view === 'parts') await loadParts();
     else render();

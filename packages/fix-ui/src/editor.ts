@@ -23,8 +23,8 @@ const canvas = $<HTMLCanvasElement>('canvas');
 const ctx = canvas.getContext('2d')!;
 const toolbar = $('toolbar');
 
-interface Deps { onChange(): void; onSaved(parts: any[]): void; status(text: string): void }
-let deps: Deps = { onChange() {}, onSaved() {}, status() {} };
+interface Deps { onChange(): void; onSaved(parts: any[], pipeline: unknown): void; onSaving(saving: boolean): void; status(text: string): void }
+let deps: Deps = { onChange() {}, onSaved() {}, onSaving() {}, status() {} };
 
 // ---------- state ----------
 const sessions = new Map<string, EditSession>();
@@ -44,6 +44,9 @@ let refImage: HTMLCanvasElement | undefined;
 let refFor: string | undefined;
 let edges: EdgeTouch | undefined;
 let spaceDown = false;
+/** The composed preview (preview.png of the last pipeline run) and the text shown in its place. */
+let previewImg: HTMLImageElement | undefined;
+let previewText = 'no composed preview yet';
 
 const buf = document.createElement('canvas'); // the part pixels
 const selBuf = document.createElement('canvas'); // the selection tint
@@ -119,8 +122,18 @@ function draw(): void {
   }
   ctx.restore();
   if (composed) {
+    ctx.fillStyle = '#cfd8dc'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (previewImg) {
+      const k = Math.min((canvas.width - 2 * PAD) / previewImg.naturalWidth, (canvas.height - 2 * PAD) / previewImg.naturalHeight);
+      const pw = previewImg.naturalWidth * k, ph = previewImg.naturalHeight * k;
+      const px = Math.round((canvas.width - pw) / 2), py = Math.round((canvas.height - ph) / 2);
+      ctx.fillStyle = '#fff'; ctx.fillRect(px, py, pw, ph);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(previewImg, px, py, pw, ph);
+      return;
+    }
     ctx.fillStyle = '#37474f'; ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('no composed preview yet', canvas.width / 2, canvas.height / 2);
+    ctx.fillText(previewText, canvas.width / 2, canvas.height / 2);
     ctx.textAlign = 'start';
     return;
   }
@@ -429,13 +442,15 @@ function b64(bytes: Uint8Array): string {
 async function save(): Promise<void> {
   if (!session || !partId) return;
   const id = partId, s = session;
+  deps.onSaving(true);
   try {
-    const r = await api<{ parts: any[] }>(`/api/part/${encodeURIComponent(id)}/save`, { data: b64(await encodePng(s.img)) });
+    const r = await api<{ parts: any[]; pipeline: unknown }>(`/api/part/${encodeURIComponent(id)}/save`, { data: b64(await encodePng(s.img)) });
     s.markSaved();
     refFor = undefined; if (refOn) void loadRef();
     deps.status(`Saved ${id}`);
-    deps.onSaved(r.parts);
-  } catch (e) { deps.status((e as Error).message); }
+    deps.onSaving(false);
+    deps.onSaved(r.parts, r.pipeline);
+  } catch (e) { deps.onSaving(false); deps.status((e as Error).message); }
   sync();
 }
 
@@ -468,13 +483,15 @@ export const editor = {
   reset(): void { sessions.clear(); this.leave(); },
   leave(): void { session = undefined; partId = undefined; edges = undefined; toolbar.hidden = true; },
   draw,
+  /** Sets the composed preview image (undefined for none) and the text the composed view shows when there is no image. */
+  setPreview(img: HTMLImageElement | undefined, text: string): void { previewImg = img; previewText = text; if (composed) draw(); },
 };
 
 // Test hook. Reads the editor state and the exact pixels. It changes nothing.
 (window as unknown as { __fixui: unknown }).__fixui = {
   pixels: (): string => (session ? b64(new Uint8Array(session.img.data)) : ''),
   state: () => ({
-    part: partId ?? null, tool, mirror, composed, zoom: session ? percent() : 100, grid: !!session && showGrid(percent()), colour: [...colour],
+    part: partId ?? null, tool, mirror, composed, preview: !!previewImg, zoom: session ? percent() : 100, grid: !!session && showGrid(percent()), colour: [...colour],
     brush: { ...brush }, tolerance, refOn, refOpacity, selected: session?.mask ? session.mask.reduce((a, v) => a + (v ? 1 : 0), 0) : 0,
     undoSteps: session?.undoSteps ?? 0, redoSteps: session?.redoSteps ?? 0, dirty: !!session?.dirty, panX, panY,
     size: session ? [session.img.width, session.img.height] : null,

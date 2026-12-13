@@ -4,6 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { checksText, checkWith, isPartId, listPartIds, readFolder } from './folder.js';
+import { ikiInstalled } from './iki.js';
+import { LayoutError, layoutPath, readLayout, writeLayout } from './layout.js';
+import { createPipeline } from './pipeline.js';
 import { applyEdits, boxesOf, continueSheet, EditError, openSheet, type Edit, type Flags, type SheetSession } from './sheet.js';
 
 export const PORT = 5174;
@@ -15,7 +18,12 @@ export const MAX_SAVE_PIXELS = 50_000_000;
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
+/** The lab folder (Iki and lib/iki-tool.mjs live here). */
+export const LAB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'lab');
+
 export interface AppOptions {
+  /** Lab folder that holds Iki. Default: lab/ of this repository. Tests point it at a missing folder to run without Iki. */
+  ikiRoot?: string;
   /** Parts folder to serve. Set by `fix-ui <parts-dir>`. Also the folder Continue writes to. */
   dir?: string;
   /** Sheet to open at start. Set by `fix-ui --sheet <image> <out-dir>`, with dir as out-dir. */
@@ -101,6 +109,8 @@ export function createApp(options: AppOptions): http.Server {
       .then((s) => { session = s; })
       .catch((e) => { initError = (e as Error).message; });
   }
+  const pipeline = createPipeline({ ikiRoot: options.ikiRoot ?? LAB_DIR });
+  const needDir = (): string => { if (!dir) throw new HttpError(409, 'no parts folder'); return dir; };
   const need = () => { if (!session) throw new HttpError(409, 'no sheet is open'); return session; };
 
   async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
@@ -155,7 +165,34 @@ export function createApp(options: AppOptions): http.Server {
       fs.writeFileSync(`${file}.tmp`, png);
       fs.renameSync(`${file}.tmp`, file);
       fs.writeFileSync(path.join(dir!, 'checks.json'), checksText(checks));
-      return send(res, 200, JSON.stringify({ dir, parts }));
+      return send(res, 200, JSON.stringify({ dir, parts, pipeline: await pipeline.run(dir!) }));
+    }
+    if (route === 'GET /api/layout') {
+      const file = layoutPath(needDir());
+      if (!file) return send(res, 200, JSON.stringify({ file: null, shape: null, rows: [] }));
+      try { const l = readLayout(file); return send(res, 200, JSON.stringify({ ...l, file: path.relative(needDir(), file) })); } catch (e) {
+        if (e instanceof LayoutError) throw new HttpError(422, e.message);
+        throw e;
+      }
+    }
+    if (route === 'POST /api/layout') {
+      const d = needDir();
+      const file = layoutPath(d);
+      if (!file) throw new HttpError(404, 'no layout.json');
+      const body = await readJson(req);
+      let l;
+      try { l = writeLayout(file, body.layout); } catch (e) {
+        if (e instanceof LayoutError) throw new HttpError(400, e.message);
+        throw e;
+      }
+      return send(res, 200, JSON.stringify({ ...l, file: path.relative(d, file), pipeline: await pipeline.run(d) }));
+    }
+    if (route === 'GET /api/pipeline') return send(res, 200, JSON.stringify({ iki: { installed: ikiInstalled(options.ikiRoot ?? LAB_DIR) }, last: pipeline.last() ?? null }));
+    if (route === 'POST /api/pipeline') return send(res, 200, JSON.stringify(await pipeline.run(needDir())));
+    if (route === 'GET /api/preview.png') {
+      const f = pipeline.previewFile();
+      if (!f) throw new HttpError(404, 'no composed preview');
+      return send(res, 200, fs.readFileSync(f), 'image/png');
     }
     const png = /^GET \/api\/part\/([^/]+)\.png$/.exec(route);
     if (png) {
@@ -228,7 +265,7 @@ export function createApp(options: AppOptions): http.Server {
     send(res, 200, fs.readFileSync(file), TYPES[path.extname(file)] ?? 'application/octet-stream');
   }
 
-  return http.createServer((req, res) => {
+  const server = http.createServer((req, res) => {
     const run = (async () => {
       const denied = allowed(req);
       if (denied) throw denied;
@@ -242,4 +279,6 @@ export function createApp(options: AppOptions): http.Server {
       send(res, 500, JSON.stringify({ error: (e as Error).message }));
     });
   });
+  server.on('close', () => pipeline.dispose());
+  return server;
 }
