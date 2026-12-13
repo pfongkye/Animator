@@ -41,6 +41,7 @@ The pipeline keeps accepting a sheet supplied by hand, as `assets/` does today. 
 - `specs/`: one file per feature, with acceptance criteria.
 - `lab/`: experiments. Not production code.
 - CI on GitHub Actions `ubuntu-latest`: lint, type check, unit tests, and a 5-second test render compared against saved reference frames.
+- `packages/animate` and the workflow `.github/workflows/animate.yml` turn an uploaded sheet into an MP4. Only the logins in `.github/animate-allowed-users.txt` can run it. See [packages/animate/README.md](../packages/animate/README.md).
 - An agent builds each spec on its own branch and opens a PR. The repository owner reviews it. Review comments that recur go into the conventions.
 
 ## Milestones

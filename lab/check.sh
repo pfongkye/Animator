@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Report every missing prerequisite by name. Exit 0 when all are present, 1 otherwise. Changes nothing.
-# Usage: lab/check.sh        (from any folder)
+# Usage: lab/check.sh [--pipeline]        (from any folder). --pipeline skips the three spike repositories.
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 2
 
 missing=0
@@ -34,9 +34,11 @@ if [ -x bin/ffmpeg ] && bin/ffmpeg -version >/dev/null 2>&1; then ok "lab/bin/ff
 need_file models/kokoro-v1.0.onnx "Kokoro model, run lab/setup.sh"
 need_file models/voices-v1.0.bin  "Kokoro voices, run lab/setup.sh"
 
-for t in Bone-2D rigby2d iki; do
-  [ -d "tools/$t/.git" ] && ok "lab/tools/$t" || miss "lab/tools/$t (run lab/setup.sh)"
-done
+if [ "${1:-}" != "--pipeline" ]; then
+  for t in Bone-2D rigby2d iki; do
+    [ -d "tools/$t/.git" ] && ok "lab/tools/$t" || miss "lab/tools/$t (run lab/setup.sh)"
+  done
+fi
 if ls tools/rhubarb-bin/*/rhubarb >/dev/null 2>&1 && [ -x "$(ls tools/rhubarb-bin/*/rhubarb | head -1)" ]; then
   ok "lab/tools/rhubarb-bin/*/rhubarb"
 else

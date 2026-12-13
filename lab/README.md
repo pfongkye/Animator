@@ -37,6 +37,7 @@ lab/check.sh    # prints "MISSING <item>" for each missing prerequisite, exits 1
 | Bone-2D, rigby2d, iki | `tools/Bone-2D`, `tools/rigby2d`, `tools/iki` | commit hash in `setup.sh` |
 | Rhubarb Lip Sync 1.14.0 (Linux zip) | `tools/rhubarb-bin/Rhubarb-Lip-Sync-1.14.0-Linux/rhubarb` | SHA-256 in `setup.sh` |
 
+`lab/setup.sh --pipeline` and `lab/check.sh --pipeline` skip the three spike repositories (Bone-2D, rigby2d, iki). `packages/animate` needs only the rest.
 A download whose SHA-256 differs from the pin is deleted, and `setup.sh` exits 1 and names the file.
 To change a version, edit the pin at the top of `setup.sh`.
 None of these files is committed. `git status` is clean after `setup.sh`.

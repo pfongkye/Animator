@@ -1,0 +1,149 @@
+name: Animate
+
+# Makes a talking-fox MP4 from a character sheet with `packages/animate`.
+# Access: only the logins in .github/animate-allowed-users.txt (read from the default branch) can get past the "authorize" job.
+on:
+  workflow_dispatch:
+    inputs:
+      sheet:
+        description: 'Path of the sheet in the repository, for example inputs/fox.png'
+        required: true
+        type: string
+      line:
+        description: 'Line to speak. Empty: inputs/<sheet name>.txt if it exists, else the default line'
+        required: false
+        type: string
+      mouth_sheet:
+        description: 'Optional path of a sheet that supplies the mouth, for example assets/image_44c08d26.png'
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths: ['inputs/**']
+
+# No secrets are used. Read access to the repository is all any job needs.
+permissions:
+  contents: read
+
+concurrency:
+  group: animate
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # The allowlist and the gate script come from the default branch, never from the ref that was dispatched.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Check the user against the allowlist
+        env:
+          ACTORS: ${{ github.actor }} ${{ github.triggering_actor }}
+        run: node .github/scripts/check-actor.mjs .github/animate-allowed-users.txt
+
+  animate:
+    needs: authorize
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            packages/parts/package-lock.json
+            packages/animate/package-lock.json
+            lab/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: lab/requirements.txt
+      - name: Cache the voice model and Rhubarb
+        uses: actions/cache@v4
+        with:
+          path: |
+            lab/models
+            lab/tools/rhubarb-bin
+          key: animate-assets-${{ hashFiles('lab/setup.sh') }}
+      - name: Install
+        run: |
+          npm ci --prefix packages/parts --no-audit --no-fund
+          npm ci --prefix packages/animate --no-audit --no-fund
+          PYTHON="$(command -v python3.11 || command -v python)" lab/setup.sh --pipeline
+          lab/check.sh --pipeline
+      - name: Choose the sheets
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_SHEET: ${{ inputs.sheet }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -eu
+          : > sheets.txt
+          if [ "$EVENT" = workflow_dispatch ]; then
+            printf '%s\n' "$INPUT_SHEET" >> sheets.txt
+          else
+            # push: the sheets added or changed in all commits of the push (BEFORE to AFTER), at most 5.
+            # A new branch or an unknown BEFORE falls back to the last commit.
+            case "$BEFORE" in *[!0]*) git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE="$AFTER^" ;; *) BEFORE="$AFTER^" ;; esac
+            git diff --name-only --diff-filter=AM "$BEFORE" "$AFTER" -- inputs | grep -Ei '^inputs/[^/]+\.(png|jpe?g|webp)$' | head -5 >> sheets.txt || true
+          fi
+          # every path must be a plain file name under inputs/ or assets/, no ".." and no leading dash
+          while IFS= read -r s; do
+            case "$s" in
+              inputs/*|assets/*) ;;
+              *) echo "sheet must be under inputs/ or assets/: $s" >&2; exit 1 ;;
+            esac
+            case "$s" in *..*|-*) echo "bad path: $s" >&2; exit 1 ;; esac
+            [ -f "$s" ] || { echo "no such file: $s" >&2; exit 1; }
+          done < sheets.txt
+          echo "count=$(wc -l < sheets.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
+      - name: Make the videos
+        if: steps.pick.outputs.count != '0'
+        env:
+          INPUT_LINE: ${{ inputs.line }}
+          INPUT_MOUTH: ${{ inputs.mouth_sheet }}
+        run: |
+          set -u
+          mkdir -p out
+          status=0
+          while IFS= read -r sheet; do
+            stem="$(basename "${sheet%.*}")"
+            args=("$sheet" --out "out/$stem.mp4")
+            if [ -n "${INPUT_LINE:-}" ]; then
+              args+=(--line "$INPUT_LINE")
+            elif [ -f "inputs/$stem.txt" ]; then
+              args+=(--line-file "inputs/$stem.txt")
+            fi
+            if [ -n "${INPUT_MOUTH:-}" ]; then
+              case "$INPUT_MOUTH" in
+                inputs/*|assets/*) ;;
+                *) echo "mouth_sheet must be under inputs/ or assets/" >&2; exit 1 ;;
+              esac
+              case "$INPUT_MOUTH" in *..*|-*) echo "bad mouth_sheet path" >&2; exit 1 ;; esac
+              args+=(--mouth-sheet "$INPUT_MOUTH")
+            fi
+            [ -f "inputs/$stem.approved.json" ] && args+=(--approved "inputs/$stem.approved.json")
+            node packages/animate/bin/animate.mjs "${args[@]}" || status=$?
+            [ -f "out/$stem.report.md" ] && cat "out/$stem.report.md" >> "$GITHUB_STEP_SUMMARY"
+          done < sheets.txt
+          exit "$status"
+      - name: Upload the videos and reports
+        if: always() && steps.pick.outputs.count != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: animate-${{ github.run_id }}
+          path: out/
+          retention-days: 14
+          if-no-files-found: warn
