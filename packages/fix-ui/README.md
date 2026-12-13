@@ -95,17 +95,53 @@ Unedited entries and PNGs stay byte-identical.
 - `test/review-fixes.test.ts`: Host, Origin and Content-Type checks, malformed URLs, a bad `--sheet` file, the preview route, stale PNGs and packaging.
 - `test/edit.test.ts`: pixel core, criteria 11 to 16, no browser.
 - `test/save.test.ts`: save route, criterion 17, compared with the real `parts check`.
+- `test/pipeline.test.ts`: layout routes and validation, criteria 18 and 19 with Iki (skipped with a visible reason when Iki is missing) and without Iki, pipeline rules.
+- `test/preview-ui.test.ts`: layout editor and preview in Chromium, with and without Iki.
 - `test/tools.test.ts`: the tools in Chromium (undo, selection limits, pan, grid, eyedropper, mirror, shortcuts, reference, save).
 - `test/screenshots.test.ts`: seven screenshot states at 1280x800 and UI checks, using Chromium from `@sparticuz/chromium` through `playwright-core`. `test/global-setup.ts` builds the front end once for all files.
 
 Baselines are in `test/screenshots/`. A failing comparison writes the new image to `test/screenshots/__actual__/` (ignored by git). Copies with readable names are in `docs/pr-screenshots/fix-ui-sheet-open/` and `docs/pr-screenshots/fix-ui-tools/` (editing, selection-active, save-changes-check-before, save-changes-check-after). The `failing-part` baseline was regenerated: a selected part now shows the toolbar and the tool options.
 
+## Layout editor and composed preview
+
+The side panel has a Layout section when the folder has a `layout.json`. It lists every role with number fields `cx`, `cy` and `w` (test ids such as `mouth_inner.w`). `src` is shown and cannot change.
+
+- Where the file is: `<parts>/layout.json`, else `<parts>/../layout.json` (the place of `lab/chars/fox-parts-v3/layout.json`).
+- Formats: `{layout: {role: {src, cx, cy, w}}, warnings}` (the output of `parts place`) and a flat `{role: {src, cx, cy, w}}` map.
+- Save layout writes only the changed numbers. Shape, key order, indent, `warnings` and the final newline stay.
+- Validation (server, HTTP 400): the role exists, `cx`, `cy` and `w` are finite numbers within +-100000 (chosen), `w` > 0, a value that is whole in the file stays whole, `src` equals the file.
+- Routes: `GET /api/layout`, `POST /api/layout`, `GET /api/pipeline`, `POST /api/pipeline`, `GET /api/preview.png`.
+
+### After each save
+
+A part save, a layout save and the Update preview button run these steps in order. The response lists each step as `run`, `skipped` (with the reason) or `failed`. The panel shows them under "After-save steps".
+
+| Step | Runs when | Otherwise |
+|---|---|---|
+| check | always. Writes `checks.json` in the parts folder. | |
+| fix (`parts fix`) | `parts.json` exists. Runs on a copy: your part files are not changed. | skipped, no `parts.json` |
+| place (`parts place`) | no `layout.json` exists and a `landmarks.json` is in the parts folder or its parent. Writes `<parts>/layout.json`. | skipped. A saved layout is never replaced. |
+| compose | a `layout.json` exists and Iki is installed | skipped |
+| check-composed | compose ran. Reports `lip-ticks` and `chin-v` with the measured value. | skipped |
+
+Chosen values:
+- Compose reads the copy made by fix (or the plain copy), so the preview shows the parts as the pipeline would fix them.
+- Work folder: `lab/.fix-ui/run-<random>/` with `parts/` and `layers/`. Iki refuses paths outside its working directory (`lab/`), so the folder must be inside `lab/`. Without Iki it is a system temp folder. The folder is deleted when the server closes. `lab/.gitignore` lists `.fix-ui/`. The parts folder gets no layers.
+- Runs never overlap. A call that arrives during a run waits. Calls that arrive while one run waits share that run.
+- Compose timeout: 30 s. A compose error marks the step failed, the HTTP status stays 200, the old preview is removed.
+- The save request answers after the pipeline ends. Measured save to preview on the fox-parts-v3 copy: about 1.7 s.
+
+Iki missing (no `lab/node_modules/@ikijs/mcp/package.json` or no `lab/lib/iki-tool.mjs`; `lab/setup.sh --pipeline` installs it): check, fix and place still run, compose and check-composed are skipped, `iki.installed` is `false`, the status is 200, and the panel reads "Iki not installed, no composed preview". `AppOptions.ikiRoot` points the server at another lab folder, which tests use for the missing case.
+
+Reused from `packages/animate`: the Iki call (`node lib/iki-tool.mjs compose_layers_from_parts '<json>'` with cwd `lab/`) and the `INVALID:` line rule are copied into `server/iki.ts`. animate's `iki()` is a closure inside its pipeline and throws its own error type, so it is not imported. The `lip-ticks` and `chin-v` checks are `checkComposedDir` and `checkChinVDir` from `packages/parts`. `fixDir` and `placeDir` are called as they are.
+
+Lip ticks and mouth width, measured on a copy of fox-parts-v3: `mouth_inner.w` 200 gives 0 % and 320 gives 7.2 %. The limit is 1 %.
+
 ## Not built yet
 
-- Layout editor and the composed preview (18, 19). The View toggle shows a placeholder.
 - AI-guided mode and `Redraw` implementations (20 to 22). `server/redraw.ts` holds the interface only.
 - Approval and known problems (23 to 30).
-- Screenshot states: AI proposal, Known problems panel, approved with no problems, approved with known problems. Five of the nine in criterion 31 are built.
+- Screenshot states: AI proposal, Known problems panel, approved with no problems, approved with known problems. Five of the nine in criterion 31 are built. The `layout-editor`, `preview-with-iki` and `preview-without-iki` images are extra baselines, not part of the nine.
 
 The side column has an empty dashed slot (`#ai-slot`) for the AI-guided panel and the approval bar.
 
