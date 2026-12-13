@@ -108,27 +108,20 @@ Chosen: the placement reads the two rows from the part PNGs (`PartSize.crownY` f
 
 ### Tuft join (round 8)
 
-The base of `hair_front.png` is a pointed strand with notches. At rest the tuft touched the head outline only at x 540 to 553. Gaps from the tuft bottom to the crown (round 7): 48 px at x 485, 27 at x 500, 19 at x 520, 6 at x 560, 14 at x 580, 34 at x 600. The crown of `face.png` in the tuft columns lies at y 367 (centre) to y 375 (outer columns). The first attempt of round 8 filled each column to the centre row of the tuft box. It left a flat unoutlined block with vertical-looking sides, at turn +30 a parallelogram. It is replaced.
+The base of `hair_front.png` is a pointed strand with notches. At rest the tuft touched the head outline only at x 540 to 553. Gaps from the tuft bottom to the crown (round 7): 48 px at x 485, 27 at x 500, 19 at x 520, 6 at x 560, 14 at x 580, 34 at x 600. The crown of `face.png` in the tuft columns lies at y 367 (centre) to y 375 (outer columns). Two fills drawn over the face failed. The first filled to the centre row of the tuft box and left a flat block. The second filled against the crown with slanted outlined sides. It read as two legs with flat dark bottoms standing on the head outline, with a seam under the centre strand.
 
-Chosen: a part fix, `parts fix-tuft <parts-dir> <layout.json>` (`packages/parts/src/tuft-fix.ts`; see [M1-part-fixes.md](M1-part-fixes.md)). It fills `hair_front.png` against the head, not against its own box:
+Chosen: draw the tuft behind the face. Iki accepts a `hair_back` layer (an optional role, drawn under `face`). `parts fix-tuft <parts-dir> <layout.json>` (`packages/parts/src/tuft-fix.ts`; see [M1-part-fixes.md](M1-part-fixes.md)) now reads `hair_front.png` (unchanged, the source art) and writes `hair_back.png`. The face outline draws over the join, so no outline or edge is drawn at the base.
 
-- The floor of each column is the crown of `face.png` in that column plus `HAIR_FRONT_OVERLAP` (4 px), converted to `hair_front` rows through the layout transform (`face` cx 550, cy 541, w 636; `hair_front` cx 550, cy 329, w 127). The floor is row 111 at the centre column and 113 to 116 at the outer columns.
-- The side edges rise `TUFT_EDGE_SLOPE` rows per column from the outermost columns (2, chosen). The old silhouette falls 1 to 2 rows per column there, so the new edge continues it. No side is vertical.
-- Columns that end above the centre column get `TUFT_TURN_MARGIN` more rows (4, chosen), because the head plate shifts under the tuft at turn +/-30 (turn -30 left 4 columns with 0.75 to 1.75 px of gap at a margin of 0).
-- Painted pixels within `TUFT_OUTLINE_RADIUS` (2.5 px, chosen) of a transparent pixel take the outline colour, the mean of the dark opaque pixels of the part (alpha 200 or more, red under 160). Anti-aliased old edge pixels that touch the fill become opaque in that colour.
-- The centre column does not change: `baseY`, `HAIR_FRONT_OVERLAP` (4) and the layout stay (`hair_front` cx 550, cy 329, w 127). Rejected: raising `HAIR_FRONT_OVERLAP` to about 19, which puts the strand point 28 px above the brow tops (y 419.6) and moves every pose layout.
+- `parts place ... --hair-back` writes a `hair_back` layout entry on the frame of `hair_front`: cx 550, cy 329, w 127. All other entries are unchanged: head width 636, eye spacing 34.4 %, nose 15.1 %, mouth 34.3 %, body w 909, nose line within 3 px of the lip line.
+- `compose-args.json` carries both entries. `hair_front.png` is still composed, because Iki requires it. `rig-args.json` lists `hair_back.png` and not `hair_front.png`, so only the back layer is rigged.
+- Each column with opaque pixels is filled from its first opaque row to 3 rows above the bottom of the part (row 116 of 120). Rows under the crown are covered by the face plate.
+- The side edges are concave. Within `TUFT_SIDE_RUN` columns (24, chosen) of the outer columns the bottom follows a quadratic ease-out from the last opaque row of the outer column to the crown floor (crown plus `HAIR_FRONT_OVERLAP`, 4 px). The side leaves the wing tip steeply and meets the crown level. The wing triangles are closed.
+- Painted pixels within `TUFT_OUTLINE_RADIUS` (2.5 px, chosen) of a transparent pixel take the outline colour. Only the sides are visible. The centre strand outline of the source art stays.
+- Round 7 constants `TUFT_EDGE_SLOPE` and `TUFT_TURN_MARGIN` are removed. The turn margin is not needed because the fill reaches the part bottom.
 
-Measured after (crop view x 0, y 200, w 320, h 180, AngleX, AngleY, AngleZ forced to the pose, background = alpha under 128). Per canvas column inside the tuft span, background between the tuft and the head:
+Intended changes in the chain. `measure_layers` no longer reports `hair_back: missing` and reports "all geometry checks passed". `auto_rig_from_layers` reports `PHYSICS: no rigs`, because Iki builds the hair sway rig only when a `hair_front` layer is present. The tuft does not sway. It deforms with its own warp on turn, nod and tilt and stays attached to the crown in `rest`, `turn-p30`, `turn-m30`, `nod-15` (crops in the screenshot). `parts check-composed`: lip-ticks 0 %, chin-v 0 px. `validate.mjs`: OK. Tuft lowest visible row: y 376, brow tops y 419.6 (layer rows 420 and 421). The tuft is behind the face, so it cannot cover brows or eyes.
 
-| Pose | Columns with 1 px or more, before | after | Mean gap, before | after |
-|---|---|---|---|---|
-| rest | 54 of 126 | 26 of 127 | 14.1 px | 8.3 px |
-| turn +30 | 60 of 134 | 33 of 131 | 14.4 px | 9.5 px |
-| turn -30 | 63 of 134 | 39 of 124 | 15.6 px | 13.1 px |
-
-At rest the columns x 518 to 592 have 0 px of gap (one column with 0.75 px). At turn +30 the columns x 524 to 595 have 0 px. At turn -30 the base has 4 columns with 0.75 to 1.75 px. The remaining gap columns are the triangles outside the slanted sides, under the outer wings (x 488 to 517 and x 593 to 614 at rest, up to 59.8 px at the outermost column). Those columns hold the wing tips, not the base. Tuft lowest row: y 376, brow tops y 419.6. The poses `rest`, `turn-p30`, `turn-m30` and `nod` show no overlap with brows or eyes. `measure_layers` reports only `hair_back: missing`.
-
-Crops: `docs/pr-screenshots/fox-round8/tuft-before-after.png` (left before, right after; top rest, bottom turn +30).
+Crops: `docs/pr-screenshots/fox-round8/tuft-before-after.png` (left round 7, right round 8; rows rest, turn +30, turn -30, nod 15).
 
 ## Wide shot framing (round 8)
 
