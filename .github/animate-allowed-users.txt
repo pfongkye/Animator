@@ -1,0 +1,4 @@
+# GitHub user names that may run the "Animate" workflow. One per line. Lines starting with # are comments.
+# Changing this file needs a pull request. To add a person, add their login on a new line and merge.
+# The workflow checks github.actor and github.triggering_actor against this list before any other job runs.
+pfongkye
