@@ -24,9 +24,11 @@ Rounds 3-5 in [lab/FINDINGS.md](../lab/FINDINGS.md) showed that better prompts f
 3. Fix automatically what can be fixed: trimming, outline removal, background-edge cleanup (done by hand in rounds 4-5). ([specs/M1-part-fixes.md](../specs/M1-part-fixes.md))
 4. Work out placement and proportions from the reference picture. This replaces the hand layout overrides of rounds 4-5. ([specs/M1-placement.md](../specs/M1-placement.md))
 5. Regenerate only the failing parts, with a targeted prompt per part and the reference attached, through the image API.
-6. Approval: the novice sees a contact sheet and approves it or asks for a redo.
+6. Character fix, in a local web UI ([specs/M1b-character-fix-ui.md](../specs/M1b-character-fix-ui.md)). The novice loads a parts folder and sees each failing part with its check results drawn on it. Approval is the last action of this step.
+   - Manual mode: edit a part by hand (erase, paint, move, scale) and edit the `layout.json` values. After each save the checks rerun and a composed preview updates.
+   - AI-guided mode: each failure is shown in plain words with a proposed fix. The fix is either an automatic pixel fix from `parts fix` or a targeted redraw prompt (step 5), with a before/after preview. The novice accepts, rejects or edits the proposal.
 
-Steps 1 and 2 are merged. Steps 3 and 4 have specs. Steps 5 and 6 get their own specs after steps 3 and 4 merge.
+Steps 1 and 2 are merged. Steps 3 and 4 have specs. Step 5 gets its own spec after steps 3 and 4 merge. Step 6 has a spec.
 
 Test set: the two fox sheets in `assets/` (`image_2d6cf6ec.jpg`, `image_fa0f2925.jpg`) plus 2-3 new characters.
 Measure: hand fixes per character. Target: zero.
@@ -47,8 +49,9 @@ The pipeline keeps accepting a sheet supplied by hand, as `assets/` does today. 
 |---|---|
 | M0 | The lab reruns from the repo alone: setup script, dependencies, model download. ([specs/M0-reproducible-lab.md](../specs/M0-reproducible-lab.md)) |
 | M1 | Stage 2 is automated. Sheet in, rigged character out, no hand fixes on the test set. |
+| M1b | A local web UI for the character fix step (stage 2, step 6): manual edits, AI-guided fixes and approval. ([specs/M1b-character-fix-ui.md](../specs/M1b-character-fix-ui.md)) |
 | M2 | One talking shot built entirely from a shot list. |
-| M3 | A 60-90 second film with 2 characters, 1 background and music. A web interface starts after this. |
+| M3 | A 60-90 second film with 2 characters, 1 background and music. The story and film web interface starts after this. The character fix UI (M1b) comes earlier. |
 | M4 | Full-body characters and walking (Rigby2D). |
 | M5 | A 10-15 minute film. |
 
