@@ -360,3 +360,79 @@ Crops: `diagnosis/face-chin-x4.png` (face.png, orange V), `mouth_keyed-x4.png` (
 - Defect 4, flat body edge in the wide shot: the render script's start view is height 1150 from y 20, which reaches y 1170, 70 px under the 1100 px canvas. The body ends at the canvas bottom. Not rechecked in the new clip.
 
 Not verified: audio sync by ear, frames other than those listed, the tuft at the 6.2 s close-up (head out of frame at 6.13 s and later), whether a different Gemini face plate would show a new V.
+
+## Round 8: teeth strip, body edge, tuft join
+
+Branch `fix/fox-teeth-body-tuft`. Inputs: the round 7 state (commit 9d49f83). Changed: `chars/fox-parts-v3/parts/mouth_interior.png`, new `parts/hair_back.png`, `layout.json` (new `hair_back` entry), `compose-args.json`, `rig-args.json`, `spikes/iki/render-fox-parts-v3.mjs`. Before and after screenshots: `docs/pr-screenshots/fox-round8/`.
+
+### Defect 1: white strip at the closed mouth
+
+Cause: the 1 s frame is not at MouthOpen 0. `__step(seconds)` in `spikes/iki/page.ts` uses t = seconds - 0.5, so clip 1.0 s is cue time 0.5 s, Rhubarb shape F, which maps to open 0.3 and form -1. MouthOpen per clip frame (open:form): frames 0 to 20 `0:0`, frame 21 `0.45:-0.36`, frame 27 `0.40:-0.75`, frame 30 (1.0 s) `0.312:-0.968`, frame 51 `0.954`, frame 60 `0.301`, frame 69 `0.002`. Forced renders of the mouth crop (white = r, g, b above 235): open 0 with form 0 and form -1, and open 0.05: 0 white px, so no teeth leak at a true closed mouth. Open 0.312, form -0.968: 26021 white px, 17.8 model px tall of an opening 18.3 model px tall. Open 1, form 0.2: 29205 white px. `mouth_teeth` (149x25, clip mask `mouth_inner`) has two MouthOpenY keyforms (0 and 1), so the band at 0.3 is revealed at almost full height and fills the whole small opening with flat white. The band in `mouth_interior.png` was 34 rows tall.
+
+Fix: new command `parts fix-teeth <parts-dir>` (`packages/parts/src/teeth-fix.ts`, `limitTeeth` in `mouth-fixes.ts`). `TEETH_MAX_HEIGHT` 0.07 (chosen) of the part height and `TEETH_DARK_MAX` 110 (chosen). One fill colour, because a colour per column left streaks. The band shrinks from 34 to 18 rows (1887 px changed). The command is idempotent. Tests: 3 new, they fail if the part PNG is reverted.
+
+| Frame | White px before | White px after |
+|---|---|---|
+| open 0 | 0 | 0 |
+| open 0.312, form -0.968 (1.0 s) | 26021 | 11848 |
+| open 1, form 0.2 | 29205 | 13576 |
+
+At 1.0 s the mouth shows the dark interior with the teeth above it. The open mouth (cue D, 1.65 s) still shows teeth and dark interior.
+
+### Defect 2: flat body edge in the wide shot
+
+Cause: camera framing, not placement. The body part (911x479, cy 861 in layout units) ends at layout y 1100.0, the canvas bottom, as `specs/M1-placement.md` criterion 4 requires. The clip camera in `render-fox-parts-v3.mjs` started at view y 20 with height 1150, so its bottom edge was layout y 1105, 5 model px under the canvas. Iki clips the body at the canvas edge. Frames 0 to 8 showed 2 rows of background (screen y 718 and 719) across the body width (screen x 356 to 925).
+
+Fix: `spikes/iki/render-fox-parts-v3.mjs`. The camera centre y is 25 + 60 * e (was 20 + 60 * e, chosen: y 25). The view bottom is 1100 - 260 * e. 16:9 is kept. Body w stays 909, the layout is unchanged.
+
+Background px in rows 714 to 719, x 356 to 924, frames 0 to 11. Round 7: 1066, 1064, 1064, 1064, 1092, 1092, 1091, 1086, 1026, 125, 0, 0. Round 8: 0 in all 12 frames.
+
+### Defect 3: tuft not joined to the head
+
+Cause: the base of `hair_front.png` is a pointed single strand. `HAIR_FRONT_OVERLAP` 4 seats only the centre column under the crown (y 367). The side wings end 20 to 48 px above it. At rest the tuft touched the head outline at x 540 to 553 (about 30 of 127 model px). Gaps from the tuft bottom to the crown: 48 px at x 485, 27 at x 500, 19 at x 520, 6 at x 560, 14 at x 580, 34 at x 600. Gap columns: rest 98 of 127, turn-p30 118, turn-m30 88.
+
+Rejected attempts (both drawn in `hair_front.png`, over the face):
+
+1. Column fill (`parts fix-tuft`, commit 7af3f1f): fill each column down to the centre-column base. Edge slope 4 left white wedges. Slope 20 (`TUFT_EDGE_SLOPE`) closed them. A full-height edge column made `measure_layers` report the part as 56 % edge opaque. Result: a flat orange block with slanted corners and no outline. Rejected, it reads blockier than the pointed tuft.
+2. Crown-floor legs (commit aaa2f78): fill each column down to the `face.png` crown plus 4 px, sides rising 2 rows per column (`TUFT_EDGE_SLOPE` 2), outline radius 2.5 px. Gap columns fell from 54 of 126 to 26 of 127 at rest, 60 of 134 to 33 of 131 at turn-p30 and 63 of 134 to 39 of 124 at turn-m30. The result read as two slanted legs with flat dark bottoms standing on the head outline, with a seam under the centre strand. Rejected.
+
+Fix (chosen): draw the tuft behind the face. Iki accepts an optional `hair_back` layer under `face`. `hair_front.png` is the unchanged round 7 source art (9d49f83). `parts fix-tuft <parts-dir> <layout.json>` (`packages/parts/src/tuft-fix.ts`) writes `hair_back.png`: the tuft filled down behind the head with concave sides (`TUFT_SIDE_RUN` 24, chosen). The head outline draws over the join, so no base outline is drawn. `parts place ... --hair-back` adds the layout entry: `hair_back` cx 550, cy 329, w 127, the frame of `hair_front`. `compose-args.json` carries both entries, because Iki requires `hair_front`. `rig-args.json` lists `hair_back.png` and not `hair_front.png`. `TUFT_EDGE_SLOPE` and `TUFT_TURN_MARGIN` are removed. Layout values unchanged: head w 636, eye spacing 34.4 %, nose 15.1 %, mouth 34.3 %, body w 909. Tests: 92 pass, they fail if `hair_back.png` is removed. Tuft lowest visible row y 376, brow tops y 419.6.
+
+### Tool results (run in /projects/sandbox/animation-lab)
+
+- `compose_layers_from_parts`: no warning.
+- `measure_layers`: all geometry checks passed. `hair_back: missing` is gone.
+- `parts check-composed`: `lip-ticks: 0 %`, `chin-v: 0 orange px`.
+- `auto_rig_from_layers`: `PHYSICS: no rigs`. FOLDS lines unchanged.
+- `validate_iki`: `OK`.
+- `render_poses`: 25 PNGs. `poses-sheet.png` regenerated.
+- Part checks: mouth-corners sheet 1 11.1 to 4.9 %, sheet 2 no fix, redrawn mouth 9.6 to 3.6 % (unchanged).
+- Irises against the eye-white centre of mass (canvas px): left dx 0.48, dy -0.48. Right dx -0.93, dy -0.48. All within 1 px.
+- `npx tsc --noEmit` clean. `npm test`: 92 passed (round 7: 81).
+- Clip: `render-fox-parts-v3.mjs`, 198 frames, 1280x720, 30 fps, 17 s render.
+
+### Side effects
+
+- `auto_rig_from_layers` reports `PHYSICS: no rigs`. Iki builds the hair sway rig only when `hair_front` is rigged, so the tuft no longer sways. It moves with its own warp on turn, nod and tilt.
+- `measure_layers` no longer reports `hair_back` missing.
+- The tuft silhouette sides are boxier than the round 7 pointed strand, because of the concave fill.
+
+### Frames checked (clip time = frame / 30; cue time = clip time - 0.5 s)
+
+- 0 s: wide shot, no flat body edge.
+- 1.0 s: dark interior with teeth, no white strip.
+- 1.65 s: cue D, open mouth with teeth.
+- 2.2 s: cue X, closed mouth, one lip line.
+- 3.0 s: nod, tuft attached.
+- about 3.2 s: gaze.
+- 4.33 s, 4.67 s, 5.0 s: tilt, tuft attached.
+- 6.6 s: eyes closed.
+- Tuft attached in every frame listed. Poses `rest`, `turn-p30`, `turn-m30`, `nod-15`: tuft joined to the crown, no legs, no seam, wing triangles closed.
+
+### Not verified
+
+- Blink frames other than 6.6 s.
+- Nod and tilt: checked by eye at montage size, not measured.
+- Audio sync by ear.
+- The 6.2 s close-up.
+- A different Gemini face plate.
