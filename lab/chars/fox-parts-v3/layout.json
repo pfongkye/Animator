@@ -72,6 +72,12 @@
    "cy": 329,
    "w": 127
   },
+  "hair_back": {
+   "src": "hair_back.png",
+   "cx": 550,
+   "cy": 329,
+   "w": 127
+  },
   "body": {
    "src": "body.png",
    "cx": 550,

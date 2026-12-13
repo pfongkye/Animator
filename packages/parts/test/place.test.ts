@@ -182,9 +182,17 @@ describe('computeLayout on the fox', () => {
     for (const dir of ['fox-parts-v3', 'fox-parts-v2', 'fox-parts']) {
       const generated = JSON.parse(fs.readFileSync(path.join(FOX, dir, 'layout.json'), 'utf8'));
       // Rounds 4 and 5 were generated with nose and mouth at the box centres.
-      const fresh = computeLayout(await readPartSizes(path.join(FOX, dir, 'parts')), landmarks, { boxCentred: dir !== 'fox-parts-v3' });
+      const fresh = computeLayout(await readPartSizes(path.join(FOX, dir, 'parts')), landmarks, { boxCentred: dir !== 'fox-parts-v3', hairBack: dir === 'fox-parts-v3' });
       expect(generated, dir).toEqual(JSON.parse(JSON.stringify(fresh)));
     }
+  });
+});
+
+describe('hair_back (round 8)', () => {
+  it('is only written with the hairBack option, on the hair_front frame', () => {
+    expect(computeLayout(sizes, landmarks).layout.hair_back).toBeUndefined();
+    const { layout } = computeLayout(sizes, landmarks, { hairBack: true });
+    expect(layout.hair_back).toEqual({ ...layout.hair_front, src: 'hair_back.png' });
   });
 });
 

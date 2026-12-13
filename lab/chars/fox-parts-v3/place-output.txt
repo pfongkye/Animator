@@ -52,3 +52,6 @@ Changed rows: lip_upper 218x20 at 550,679; mouth_inner 203x80 at 550,714; nose 9
 Nose layer at x 550: alpha rows 574 to 677. lip_upper rows 669 to 674. Dark lip line in preview.png ends at y 676. Gap nose line end to lip line: 1 px (chosen tolerance 3 px).
 parts check-composed: lip-ticks ok (w 218; w 219 measures 1.4 %).
 Crop (300x200 at x 400, y 560 of preview.png): nose-line-w218.png.
+
+Round 8: parts place with lab/chars/fox/landmarks.json after `parts fix-tuft` (3296 px filled in hair_front.png): exit 0, no warning, layout.json byte-identical to round 7 (hair_front cx 550, cy 329, w 127). parts fix-chin: 0 px painted (already cream).
+measure_layers: only hair_back: missing. check-composed: lip-ticks 0 %, chin-v 0 px. validate: OK.

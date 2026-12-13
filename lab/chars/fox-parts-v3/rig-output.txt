@@ -3,5 +3,4 @@ RIGPLAN: turn.amount=1 turn.featureLead=1 turn.eyeForeshorten=1 turn.noseLead=1 
 FOLD flip part lash_smile_L triangle 67 ratio 0 pose [ParamEyeLOpen=0] rest at (104.6, 26.2) model space, (655, 524) model px from the top-left
 FOLD flip part lash_smile_R triangle 69 ratio 0 pose [ParamEyeROpen=0] rest at (-125.3, 29.2) model space, (425, 521) model px from the top-left
 FOLDS expected: by-design closures, not findings — mouth_inner -2.0e-3 at ParamMouthOpenY=0, lip_upper 0.08 at ParamMouthOpenY=0, eye_L -3.9e-4 at ParamEyeLOpen=0, eye_R -3.9e-4 at ParamEyeROpen=0, lash_lower_L 0 at ParamEyeLOpen=0, lash_lower_R 0 at ParamEyeROpen=0, lash_L 0 at ParamEyeLOpen=0, lash_R 0 at ParamEyeROpen=0
-PHYSICS ok hairSway ParamAngleX, ParamAmbientSway -> ParamHairSwayX: step ParamAngleX=30 peak -13.70 at 0.02 s, final 0.00, moves 54.8 model px (hair_front); idle peak 3.70 at 18.18 s, 14.7 model px
-PHYSICS ok hairTilt ParamAngleZ -> ParamHairSwayZ: step ParamAngleZ=30 peak -8.81 at 0.02 s, final 0.00, moves 35.2 model px (hair_front); idle peak 0.02 at 10.40 s, 0.0 model px
+PHYSICS: no rigs
