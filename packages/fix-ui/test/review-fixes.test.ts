@@ -138,6 +138,39 @@ describe('review 6: Continue over an existing folder', () => {
     expect(fs.readdirSync(out).filter((f) => f.endsWith('.png') && !f.endsWith('.orig.png')).length).toBe(7);
   });
 
+  it('keeps PNGs that no parts.json listed, even with names that are not part ids', async () => {
+    const out = path.join(tmpDir(), 'out');
+    const app = await up({ dir: out });
+    const { json: sheet } = await app.post('/api/sheet/open', sheetBody(SHEET1));
+    await app.post('/api/sheet/continue', { outDir: out, edits: [] });
+    for (const f of ['my photo.png', 'shot.1.png', 'IMG_0001.png']) fs.writeFileSync(path.join(out, f), 'x');
+    const body = sheet.boxes.find((b: any) => b.label === 'body');
+    const r = await app.post('/api/sheet/continue', { outDir: out, overwrite: true, edits: [{ op: 'drop', id: body.id }] });
+    expect(r.status).toBe(200);
+    expect(fs.existsSync(path.join(out, `${body.id}.png`))).toBe(false);
+    for (const f of ['my photo.png', 'shot.1.png', 'IMG_0001.png']) expect(fs.existsSync(path.join(out, f))).toBe(true);
+  });
+
+  it('does not delete anything in a folder holding only unrelated PNGs', async () => {
+    const out = path.join(tmpDir(), 'out');
+    fs.mkdirSync(out, { recursive: true });
+    fs.writeFileSync(path.join(out, 'my photo.png'), 'x');
+    const app = await up({ dir: out });
+    await app.post('/api/sheet/open', sheetBody(SHEET1));
+    const r = await app.post('/api/sheet/continue', { outDir: out, edits: [] });
+    expect(r.status).toBe(200);
+    expect(fs.existsSync(path.join(out, 'my photo.png'))).toBe(true);
+  });
+
+  it('clears the start error once a sheet is opened', async () => {
+    const bad = path.join(tmpDir(), 'bad.png');
+    fs.writeFileSync(bad, 'not an image');
+    const app = await up({ dir: path.join(tmpDir(), 'out'), sheetPath: bad });
+    expect((await app.get('/api/state')).error).toBeTruthy();
+    await app.post('/api/sheet/open', sheetBody(SHEET1));
+    expect((await app.get('/api/state')).error).toBeUndefined();
+  });
+
   it('asks for confirmation when the folder has PNGs but no parts.json', async () => {
     const dir = copyFixture();
     const app = await up({ dir });

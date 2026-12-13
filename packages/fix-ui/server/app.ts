@@ -127,6 +127,7 @@ export function createApp(options: AppOptions): http.Server {
         try { await sharp(bytes).metadata(); } catch { throw new HttpError(400, 'the file is not a PNG or JPEG image'); }
       } else bytes = need().bytes;
       session = await openSheet(bytes, flags);
+      initError = undefined;
       partsReady = false;
       const s = session;
       return send(res, 200, JSON.stringify({ width: s.width, height: s.height, flags: s.flags, boxes: boxesOf(s) }));

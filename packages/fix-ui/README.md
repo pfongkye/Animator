@@ -45,7 +45,7 @@ Unedited entries and PNGs stay byte-identical.
 | Port | 5174 | Spec. |
 | Sheet upload | JSON with base64 bytes, limit 50 MB | No server framework, no file path from the browser. |
 | Output folder | With `--sheet`, the `<out-dir>` argument. After Open sheet in a parts-folder session, a text field. | The spec names no field. |
-| Existing output | Continue answers 409 when `<out-dir>` has `parts.json` or a part PNG. The UI asks before it overwrites. After confirmation, PNGs of parts that are not in the new result are deleted. `*.orig.png` files stay. | Protects fixed parts and leaves no stale PNG. |
+| Existing output | Continue answers 409 when `<out-dir>` has `parts.json` or a part PNG. The UI asks before it overwrites. After confirmation, only PNGs that the old `parts.json` listed as parts and the new result lacks are deleted. Other PNGs (photos, `*.orig.png`, files in a folder without `parts.json`) stay. | Protects fixed parts and leaves no stale PNG. |
 | Overlay rule | Opaque pixel means alpha 128 or more | Same as `opaqueAlpha` in `packages/parts/src/rules.ts`. |
 | Test pixel limit | 0.1 % of 1280 x 800 pixels (1024 pixels) | Spec. |
 | Update baselines | `UPDATE_SNAPSHOTS=1 npm test` | Chosen. |

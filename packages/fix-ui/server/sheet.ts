@@ -121,12 +121,16 @@ export function applyEdits(s: SheetSession, edits: Edit[]): DetectResult {
 /** Writes the parts folder (parts.json and one PNG per part) and runs `parts check` on it. */
 export async function continueSheet(s: SheetSession, edits: Edit[], outDir: string): Promise<void> {
   const result = edits.length ? applyEdits(s, edits) : s.result;
-  // Overwrite replaces the part set: remove PNGs of parts that are not in the result.
-  // *.orig.png files are not parts and stay.
-  if (fs.existsSync(outDir)) {
-    const keep = new Set(result.parts.map((p) => `${p.id}.png`));
-    for (const f of fs.readdirSync(outDir)) {
-      if (f.endsWith('.png') && !f.endsWith('.orig.png') && !keep.has(f)) fs.rmSync(path.join(outDir, f));
+  // Overwrite removes only PNGs that the folder's previous parts.json listed as parts and the new result lacks.
+  // Any other PNG (photos, *.orig.png, folders without parts.json) is not ours and stays.
+  const prev = path.join(outDir, 'parts.json');
+  if (fs.existsSync(prev)) {
+    let old: { id?: unknown }[] = [];
+    try { old = JSON.parse(fs.readFileSync(prev, 'utf8')); } catch { /* unreadable: delete nothing */ }
+    const keep = new Set(result.parts.map((p) => p.id));
+    for (const p of Array.isArray(old) ? old : []) {
+      if (typeof p?.id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(p.id) || keep.has(p.id)) continue;
+      fs.rmSync(path.join(outDir, `${p.id}.png`), { force: true });
     }
   }
   await writeResult(outDir, result);
