@@ -1,11 +1,11 @@
-// Character fix UI, PR A: open a parts folder, open a whole sheet, cut step, show checks.
+// Character fix UI: open a parts folder, open a whole sheet, cut step, show checks, edit parts (src/editor.ts).
 // No framework. The canvas draws the part or the sheet. Everything else is plain DOM.
+import { $, api, h } from './dom.js';
+import { editor } from './editor.js';
 
 const LABELS = ['face', 'hair_front', 'eyewhite', 'iris', 'brow', 'nose', 'mouth_keyed', 'mouth_interior', 'body', 'unknown'] as const;
 /** A box under this confidence is marked "check this label". Value from the spec. */
 const CHECK_BELOW = 0.5;
-/** An opaque pixel has alpha at or above this. Same value as `opaqueAlpha` in packages/parts/src/rules.ts. */
-const OPAQUE_ALPHA = 128;
 
 interface BBox { x: number; y: number; width: number; height: number }
 interface Failure { rule: string; message: string; measured: number; limit: number }
@@ -17,29 +17,9 @@ type Edit =
   | { op: 'merge'; ids: string[] }
   | { op: 'box'; id: string; bbox: BBox };
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('canvas');
 const ctx = canvas.getContext('2d')!;
 const panel = $('panel'), list = $('list'), hint = $('hint'), status = $('status');
-
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === 'class') el.className = String(v);
-    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v as EventListener);
-    else if (k === 'dataset') Object.assign(el.dataset, v);
-    else (el as unknown as Record<string, unknown>)[k] = v;
-  }
-  el.append(...kids);
-  return el;
-}
-
-async function api<T = any>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(path, body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const json = await res.json();
-  if (!res.ok) throw Object.assign(new Error(json.error ?? res.statusText), { status: res.status });
-  return json as T;
-}
 
 // ---------- state ----------
 type View = 'empty' | 'parts' | 'sheet';
@@ -47,8 +27,6 @@ let view: View = 'empty';
 let needsOutDir = false;
 let parts: PartInfo[] = [];
 let selectedPart: string | undefined;
-let partImg: HTMLImageElement | undefined;
-let edgeTouch: { edges: string[]; pixels: number; segments: { edge: string; a: number; b: number }[] } | undefined;
 
 let sheetImg: HTMLImageElement | undefined;
 let sheetSize = { width: 0, height: 0 };
@@ -91,29 +69,8 @@ function draw(): void {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#cfd8dc';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  if (view === 'parts') drawPart();
+  if (view === 'parts') editor.draw();
   else if (view === 'sheet') drawSheet();
-}
-
-function drawPart(): void {
-  if (!partImg) return;
-  const { naturalWidth: w, naturalHeight: hgt } = partImg;
-  const { scale, ox, oy } = fit(w, hgt);
-  checker(ox, oy, w * scale, hgt * scale);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(partImg, ox, oy, w * scale, hgt * scale);
-  if (edgeTouch) {
-    // Red bars just outside the image, along each run of opaque pixels on a touching edge.
-    ctx.fillStyle = 'rgba(229, 57, 53, 0.95)';
-    const t = 5;
-    for (const sg of edgeTouch.segments) {
-      const rx = ox + sg.a * scale, rw = (sg.b - sg.a + 1) * scale;
-      if (sg.edge === 'top') ctx.fillRect(rx, oy - t, rw, t);
-      else if (sg.edge === 'bottom') ctx.fillRect(rx, oy + hgt * scale, rw, t);
-      else if (sg.edge === 'left') ctx.fillRect(ox - t, oy + sg.a * scale, t, rw);
-      else ctx.fillRect(ox + w * scale, oy + sg.a * scale, t, rw);
-    }
-  }
 }
 
 const COLORS = ['#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#00acc1', '#e53935', '#6d4c41', '#3949ab', '#7cb342', '#546e7a'];
@@ -163,41 +120,8 @@ async function loadParts(): Promise<void> {
 
 async function selectPart(id: string): Promise<void> {
   selectedPart = id;
-  const img = new Image();
-  img.src = `/api/part/${encodeURIComponent(id)}.png`;
-  await img.decode();
-  partImg = img;
-  edgeTouch = measureEdges(img);
+  await editor.load(id);
   render();
-}
-
-/** Finds the image edges that opaque pixels touch. Returns the runs of opaque pixels on each touching edge. */
-function measureEdges(img: HTMLImageElement) {
-  const w = img.naturalWidth, hgt = img.naturalHeight;
-  const c = document.createElement('canvas');
-  c.width = w; c.height = hgt;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, w, hgt).data;
-  const op = (x: number, y: number) => d[(y * w + x) * 4 + 3] >= OPAQUE_ALPHA;
-  const edges: string[] = [];
-  const segments: { edge: string; a: number; b: number }[] = [];
-  const runs = (name: string, n: number, at: (i: number) => [number, number]) => {
-    let start = -1, any = false;
-    for (let i = 0; i <= n; i++) {
-      const on = i < n && op(...at(i));
-      if (on && start < 0) start = i;
-      if (!on && start >= 0) { segments.push({ edge: name, a: start, b: i - 1 }); start = -1; any = true; }
-    }
-    if (any) edges.push(name);
-  };
-  runs('top', w, (i) => [i, 0]);
-  runs('bottom', w, (i) => [i, hgt - 1]);
-  runs('left', hgt, (i) => [0, i]);
-  runs('right', hgt, (i) => [w - 1, i]);
-  let pixels = 0;
-  for (let x = 0; x < w; x++) for (let y = 0; y < hgt; y++) if ((x === 0 || y === 0 || x === w - 1 || y === hgt - 1) && op(x, y)) pixels++;
-  return edges.length ? { edges, pixels, segments } : undefined;
 }
 
 // Rules with a location drawn on the part. The rest show in the panel only.
@@ -220,9 +144,12 @@ function renderPartPanel(): void {
       h('span', { class: 'note' }, OVERLAY_RULES.has(f.rule) ? 'Drawn on the part in red.' : 'Panel only, no overlay for this rule.'),
     ));
   }
+  const edgeTouch = editor.edges;
   if (p.failures.some((f) => f.rule === 'edge-touch') && edgeTouch) {
     panel.append(h('p', { dataset: { testid: 'overlay-edges' } }, `Touching edge: ${edgeTouch.edges.join(', ')} (${edgeTouch.pixels} px)`));
   }
+  if (editor.isDirty(p.id)) panel.append(h('p', { class: 'note', dataset: { testid: 'unsaved' } }, 'Unsaved edits. The checks above are from the last save.'));
+  panel.append(editor.panel);
 }
 
 function renderPartsList(): void {
@@ -232,7 +159,7 @@ function renderPartsList(): void {
       class: `row${p.id === selectedPart ? ' selected' : ''}`,
       dataset: { testid: 'part-row', id: p.id },
       onclick: () => void selectPart(p.id),
-    }, h('span', { class: 'name' }, p.id), h('span', { class: `badge ${p.passed ? 'pass' : 'fail'}`, dataset: { testid: 'badge' } }, p.passed ? 'pass' : 'fail')));
+    }, h('span', { class: 'name' }, p.id), ...(editor.isDirty(p.id) ? [h('span', { class: 'note', dataset: { testid: 'edited' } }, 'edited')] : []), h('span', { class: `badge ${p.passed ? 'pass' : 'fail'}`, dataset: { testid: 'badge' } }, p.passed ? 'pass' : 'fail')));
   }
 }
 
@@ -244,6 +171,7 @@ async function loadSheet(): Promise<void> {
   img.src = `/api/sheet.png?t=${Date.now()}`;
   await img.decode();
   sheetImg = img;
+  editor.leave();
   view = 'sheet';
   render();
 }
@@ -336,7 +264,7 @@ async function doContinue(overwrite = false): Promise<void> {
   busy = true; message = ''; render();
   try {
     const r = await api<{ dir: string }>('/api/sheet/continue', { edits, outDir, overwrite });
-    selectedPart = undefined; partImg = undefined; edgeTouch = undefined;
+    selectedPart = undefined; editor.reset();
     busy = false;
     await loadParts();
   } catch (e) {
@@ -405,6 +333,9 @@ window.addEventListener('mouseup', () => {
 // ---------- open sheet ----------
 async function openSheetBytes(data?: string): Promise<void> {
   status.textContent = 'Detecting parts...';
+  // Continue stays disabled until detection ends. Otherwise Continue can run on the old session while the new one is made.
+  busy = true;
+  if (view === 'sheet') render();
   try {
     const r = await api('/api/sheet/open', { data, flags: { trimMouthFlicks: flagTrim.checked, cleanMouthInterior: flagClean.checked } });
     applySheet(r);
@@ -412,12 +343,16 @@ async function openSheetBytes(data?: string): Promise<void> {
     img.src = `/api/sheet.png?t=${Date.now()}`;
     await img.decode();
     sheetImg = img;
+    editor.leave();
     view = 'sheet';
     message = '';
     status.textContent = '';
+    busy = false;
     render();
   } catch (e) {
+    busy = false;
     status.textContent = (e as Error).message;
+    if (view === 'sheet') render();
   }
 }
 
@@ -460,6 +395,11 @@ function render(): void {
 window.addEventListener('resize', draw);
 
 async function init(): Promise<void> {
+  editor.init({
+    onChange: render,
+    onSaved: (p) => { parts = p; render(); },
+    status: (t) => { status.textContent = t; },
+  });
   const state = await api<{ view: string; hasSheet: boolean; needsOutDir: boolean }>('/api/state');
   needsOutDir = state.needsOutDir;
   try {
