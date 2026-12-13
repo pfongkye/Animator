@@ -1,6 +1,27 @@
-export const PORT = 5174;
+import fs from 'node:fs';
+import path from 'node:path';
+import { createApp, PORT } from './app.js';
 
-export async function main(_args: string[]): Promise<number> {
-  console.log(`fix-ui server not implemented yet (port ${PORT})`);
-  return 0;
+export { PORT, createApp };
+
+const USAGE = 'usage: fix-ui <parts-dir>\n       fix-ui --sheet <image> <out-dir>';
+
+export async function main(args: string[]): Promise<number> {
+  const rest = args.filter((a) => a !== '--sheet');
+  const sheet = args[0] === '--sheet';
+  if (rest.length !== (sheet ? 2 : 1) || (args.includes('--sheet') && !sheet) || rest.some((a) => a.startsWith('--'))) {
+    console.error(USAGE);
+    return 2;
+  }
+  if (sheet ? !fs.existsSync(rest[0]) : !fs.existsSync(rest[0]) || !fs.statSync(rest[0]).isDirectory()) {
+    console.error(`fix-ui: ${sheet ? 'no such file' : 'no such folder'}: ${rest[0]}`);
+    return 1;
+  }
+  const app = sheet ? createApp({ sheetPath: rest[0], dir: path.resolve(rest[1]) }) : createApp({ dir: path.resolve(rest[0]) });
+  await new Promise<void>((resolve, reject) => {
+    app.once('error', reject);
+    app.listen(PORT, '127.0.0.1', resolve);
+  }).catch((e) => { console.error(`fix-ui: ${(e as Error).message}`); process.exit(1); });
+  console.log(`fix-ui listening on http://localhost:${PORT}/`);
+  return await new Promise<number>(() => {}); // runs until killed
 }
