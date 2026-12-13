@@ -53,11 +53,12 @@ See the workflow `.github/workflows/animate.yml` and the section "Animate workfl
 ### Animate workflow
 
 Triggers: `workflow_dispatch` (inputs `sheet`, `line`, `mouth_sheet`) and a push to `main` that changes `inputs/**`.
-On a push the workflow takes the sheets (png, jpg, jpeg, webp, at most 5) added or changed in the last commit of the push. Its line comes from `inputs/<sheet name>.txt` if that file exists.
+On a push the workflow takes the sheets (png, jpg, jpeg, webp, at most 5) added or changed in all commits of the push. Its line comes from `inputs/<sheet name>.txt` if that file exists.
 The output is the artifact `animate-<run id>` (videos and reports, kept 14 days) and the report in the run summary.
 
-Access: the job `authorize` runs first and compares `github.actor` and `github.triggering_actor` with the logins in `.github/animate-allowed-users.txt`. The job `animate` needs `authorize`, so it does not start for anyone else. The list holds `pfongkye`. To add a person, add their login on a new line in that file and merge a pull request. The check is `.github/scripts/check-actor.mjs`.
+Access: the job `authorize` runs first and compares `github.actor` and `github.triggering_actor` with the logins in `.github/animate-allowed-users.txt`. The job `animate` needs `authorize`, so it does not start for anyone else. The list and the gate script are read from the default branch, not from the dispatched ref, and the `animate` job runs only on `main`. The list holds `pfongkye`. To add a person, add their login on a new line in that file and merge a pull request. The check is `.github/scripts/check-actor.mjs`.
 GitHub also limits who can start `workflow_dispatch` or push to `main`: write access to the repository. The allowlist narrows that further.
+Limit: a user with write access can push a branch with a changed workflow file and run that. The allowlist cannot stop this, because a branch controls its own workflow file. The hard boundary is write access: the only collaborator today is `pfongkye`. `.github/CODEOWNERS` assigns `.github/` to the owner, which takes effect when branch protection requires code owner review.
 The workflow has `permissions: contents: read`, uses no secrets, and has no `pull_request` or `pull_request_target` trigger.
 
 Logs and artifacts of a public repository are visible to everyone who can see the repository. Anyone signed in to GitHub can download its artifacts. The allowlist controls who can run the workflow, not who can see the result.

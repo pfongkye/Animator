@@ -1,7 +1,7 @@
 name: Animate
 
 # Makes a talking-fox MP4 from a character sheet with `packages/animate`.
-# Access: only the logins in .github/animate-allowed-users.txt can get past the "authorize" job.
+# Access: only the logins in .github/animate-allowed-users.txt (read from the default branch) can get past the "authorize" job.
 on:
   workflow_dispatch:
     inputs:
@@ -34,8 +34,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      # The allowlist and the gate script come from the default branch, never from the ref that was dispatched.
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout: .github
       - name: Check the user against the allowlist
@@ -45,13 +47,14 @@ jobs:
 
   animate:
     needs: authorize
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -83,14 +86,18 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           INPUT_SHEET: ${{ inputs.sheet }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
         run: |
           set -eu
           : > sheets.txt
           if [ "$EVENT" = workflow_dispatch ]; then
             printf '%s\n' "$INPUT_SHEET" >> sheets.txt
           else
-            # push: the sheets added or changed in the last commit of the push, at most 5
-            git diff --name-only --diff-filter=AM HEAD^ HEAD -- inputs | grep -Ei '^inputs/[^/]+\.(png|jpe?g|webp)$' | head -5 >> sheets.txt || true
+            # push: the sheets added or changed in all commits of the push (BEFORE to AFTER), at most 5.
+            # A new branch or an unknown BEFORE falls back to the last commit.
+            case "$BEFORE" in *[!0]*) git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE="$AFTER^" ;; *) BEFORE="$AFTER^" ;; esac
+            git diff --name-only --diff-filter=AM "$BEFORE" "$AFTER" -- inputs | grep -Ei '^inputs/[^/]+\.(png|jpe?g|webp)$' | head -5 >> sheets.txt || true
           fi
           # every path must be a plain file name under inputs/ or assets/, no ".." and no leading dash
           while IFS= read -r s; do

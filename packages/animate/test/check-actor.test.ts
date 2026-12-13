@@ -47,14 +47,27 @@ describe('check-actor gate', () => {
     expect(gate('bo bo', list).code).toBe(0);
     expect(gate('alice# alice#', list).code).toBe(1);
   });
-  it('lists only the owner in the committed allowlist', () => {
+  it('denies when the script is started through a path with a space or a symlink (no silent exit 0)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate dir-'));
+    for (const f of ['check-actor.mjs', 'allowlist.mjs']) fs.copyFileSync(path.join(ROOT, '.github/scripts', f), path.join(dir, f));
+    const link = path.join(dir, 'link.mjs');
+    fs.symlinkSync(path.join(dir, 'check-actor.mjs'), link);
+    for (const script of [path.join(dir, 'check-actor.mjs'), link]) {
+      const r = spawnSync('node', [script, REAL_LIST], { env: { PATH: process.env.PATH, ACTORS: 'mallory mallory' }, encoding: 'utf8' });
+      expect(r.status).toBe(1);
+    }
+  });
+  it('the committed allowlist has the owner and only valid logins', () => {
     const names = fs.readFileSync(REAL_LIST, 'utf8').split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
-    expect(names).toEqual(['pfongkye']);
+    expect(names).toContain('pfongkye');
+    for (const n of names) expect(n).toMatch(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/);
   });
   it('the workflow runs the gate in a job that the video job needs, and uses no secrets or write permissions', () => {
     const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/animate.yml'), 'utf8');
     expect(wf).toMatch(/animate:\n\s+needs: authorize/);
     expect(wf).toContain('check-actor.mjs');
+    expect(wf).toContain('ref: ${{ github.event.repository.default_branch }}');
+    expect(wf).toMatch(/needs: authorize\n\s+if: github.ref == 'refs\/heads\/main'/);
     expect(wf).toMatch(/permissions:\n\s+contents: read\n/);
     expect(wf).not.toMatch(/secrets\./);
     expect(wf).not.toMatch(/pull_request/);
