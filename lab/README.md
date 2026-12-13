@@ -132,6 +132,7 @@ Parts and `layout.json` come from `parts detect`, `fix` and `place` (see `FINDIN
 ```bash
 (cd ../packages/parts && node bin/parts.mjs fix-chin ../../lab/chars/fox-parts-v3/parts ../../lab/chars/fox-parts-v3/layout.json)   # after parts place; paints the face chin V cream
 (cd ../packages/parts && node bin/parts.mjs fix-teeth ../../lab/chars/fox-parts-v3/parts)   # limits the teeth band of mouth_interior (idempotent)
+(cd ../packages/parts && node bin/parts.mjs fix-tuft ../../lab/chars/fox-parts-v3/parts)   # fills the notches under the tuft strands of hair_front (idempotent)
 node lib/iki-tool.mjs compose_layers_from_parts "$(cat chars/fox-parts-v3/compose-args.json)"
 node lib/iki-tool.mjs auto_rig_from_layers "$(cat chars/fox-parts-v3/rig-args.json)"                 # out/fox-parts-v3.iki
 node chars/fox-parts-v3/validate.mjs chars/fox-parts-v3/out/fox-parts-v3.iki
