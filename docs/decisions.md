@@ -4,7 +4,7 @@ Approved by the repository owner for the proof of concept (POC).
 
 | Topic | Decision | Reason |
 |---|---|---|
-| Interface | Command-line tool first. Web interface after M3. | Fastest path to a working pipeline. |
+| Interface | Command-line tool first. One exception: a local web UI for the character fix step (M1b), right after M1. The story and film web interface stays after M3. | Fastest path to a working pipeline. Rounds 3-8 needed a human choice on every character, and `checks.json`, `fixes.json` and `layout.json` are ready for a UI to read. This changes the earlier "web interface after M3" decision. It was made on the owner's request. |
 | Use | Personal use for the POC. | Licensing review is deferred, see "Licensing review before commercial use". |
 | Voice | Kokoro (Apache-2.0, runs locally, free). | No cost, no API key. |
 | Budget | Low. Target: US$1 or less per character for image generation. | POC. Set a billing budget alert on the API account. |
