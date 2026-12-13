@@ -3,9 +3,10 @@ import { writeResult } from './crops.js';
 import { checkDir } from './check-dir.js';
 import { fixDir } from './fix.js';
 import { placeDir } from './place.js';
-import { checkComposedDir } from './composed.js';
+import { fixChinDir } from './chin-fix.js';
+import { checkChinVDir, checkComposedDir } from './composed.js';
 
-const USAGE = 'usage: parts detect <sheet> <out-dir> [--trim-mouth-flicks] [--clean-mouth-interior]\n       parts check <parts-dir>\n       parts fix <parts-dir>\n       parts check-composed <layers-dir>\n       parts place <parts-dir> <landmarks.json> <out-layout.json> [--full-body]';
+const USAGE = 'usage: parts detect <sheet> <out-dir> [--trim-mouth-flicks] [--clean-mouth-interior]\n       parts check <parts-dir>\n       parts fix <parts-dir>\n       parts check-composed <layers-dir>\n       parts fix-chin <parts-dir> <layout.json>\n       parts place <parts-dir> <landmarks.json> <out-layout.json> [--full-body]';
 
 export async function main(argv: string[]): Promise<number> {
   const flags = argv.filter((a) => a.startsWith('--'));
@@ -22,12 +23,22 @@ export async function main(argv: string[]): Promise<number> {
       return 1;
     }
   }
+  if (cmd === 'fix-chin') {
+    if (!sheet || !outDir || outFile || flags.length) { console.error(USAGE); return 2; }
+    try {
+      console.log(`face chin-v: ${await fixChinDir(sheet, outDir)} px painted cream`);
+      return 0;
+    } catch (e) {
+      console.error(`parts: ${(e as Error).message}`);
+      return 1;
+    }
+  }
   if (cmd === 'check-composed') {
     if (!sheet || outDir || outFile || flags.length) { console.error(USAGE); return 2; }
     try {
-      const c = await checkComposedDir(sheet);
-      console.log(c.message);
-      return c.passed ? 0 : 1;
+      const checks = [await checkComposedDir(sheet), await checkChinVDir(sheet)].filter((c) => c !== undefined);
+      for (const c of checks) console.log(c.message);
+      return checks.every((c) => c.passed) ? 0 : 1;
     } catch (e) {
       console.error(`parts: ${(e as Error).message}`);
       return 1;

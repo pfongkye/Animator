@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadPng } from './check-dir.js';
 import { LIP_TICK_MIN_RISE, LIP_TICK_OFFSET, LIP_TICKS_MAX_PERCENT, LIP_TICK_SEARCH } from './rules.js';
+import { CHIN_V_EDGE_ROWS, CHIN_V_MAX_PIXELS } from './rules.js';
+import { countOrange } from './chin-fix.js';
 import type { PartImage } from './checks.js';
 
 /** Composition-level check, run on the output folder of Iki `compose_layers_from_parts` (layers/*.png and preview.png). */
@@ -69,4 +71,29 @@ export async function checkComposedDir(layersDir: string, limit = LIP_TICKS_MAX_
     rule: 'lip-ticks', passed, measured: percent, limit, columns,
     message: `preview: lip-ticks: ${percent} % of lip line columns measured, limit ${limit}`,
   };
+}
+
+export interface ChinVCheck {
+  rule: 'chin-v';
+  passed: boolean;
+  /** Orange face pixels CHIN_V_EDGE_ROWS below the lip_upper box and down to the bottom of lip_lower, inside the lip_upper columns. */
+  measured: number;
+  limit: number;
+  message: string;
+}
+
+/** Reads face.png, lip_upper.png and lip_lower.png from a layers folder and counts (undefined when one is missing, as in layer sets without a lower lip) the orange pixels under the upper lip line. */
+export async function checkChinVDir(layersDir: string, limit = CHIN_V_MAX_PIXELS): Promise<ChinVCheck | undefined> {
+  if (!['face', 'lip_upper', 'lip_lower'].every((n) => fs.existsSync(path.join(layersDir, `${n}.png`)))) return undefined;
+  const [face, up, low] = await Promise.all(['face', 'lip_upper', 'lip_lower'].map((n) => loadPng(path.join(layersDir, `${n}.png`))));
+  const box = (img: PartImage) => {
+    let x0 = img.width, x1 = -1, y0 = img.height, y1 = -1;
+    for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++)
+      if (img.rgba[(y * img.width + x) * 4 + 3] >= 128) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    if (x1 < 0) throw new Error('lip layer has no opaque pixel, the composition is broken');
+    return { x0, x1, y0, y1 };
+  };
+  const u = box(up), l = box(low);
+  const measured = countOrange(face, u.x0, u.y1 + 1 + CHIN_V_EDGE_ROWS, u.x1, l.y1);
+  return { rule: 'chin-v', passed: measured <= limit, measured, limit, message: `face: chin-v: ${measured} orange px under the upper lip line, limit ${limit}` };
 }

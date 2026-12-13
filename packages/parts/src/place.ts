@@ -9,6 +9,15 @@ export const HEAD_TO_BODY_RATIO = 0.7;
  * passes on fox-parts-v3 up to mouth_inner w 218 (w 219 measures 1.4 %). 0.85 * 256 = 217.6, placed w 218 (34.3 % of head width).
  */
 export const MOUTH_WIDTH_SCALE = 0.85;
+/**
+ * hair_front width over head width. Chosen: 0.2 (127 px at head width 636). Round 5 hand layout: w 130. The skull-top rule of round 6 gave w 88 (13.8 %).
+ */
+export const HAIR_FRONT_HEAD_RATIO = 0.2;
+/**
+ * Rows the tuft base goes below the first opaque row of the face plate in the centre column, in canvas px. Chosen: 4.
+ * The tuft is drawn over the face, so the overlap hides the join. Measured at the round 6 layout: the face crown is at y 367, the tuft base at y 359 (gap 8 px at the centre).
+ */
+export const HAIR_FRONT_OVERLAP = 4;
 /** Iki canvas, in px. */
 export const CANVAS = { width: 1100, height: 1100 } as const;
 
@@ -32,6 +41,10 @@ export interface PartSize {
   mass?: { x: number; y: number };
   /** mouth_keyed only: the row, as a fraction of height, at the middle of the lip line in the centre column (first opaque row to first green row). */
   lineY?: number;
+  /** face only: first opaque row (alpha above 8) in the centre column, as a fraction of height. This is the crown of the head plate between the ears. */
+  crownY?: number;
+  /** hair_front only: row after the last opaque row (alpha above 8) in the centre column, as a fraction of height. This is where the tuft meets the head. */
+  baseY?: number;
 }
 /** Part sizes keyed by file name stem: face, eyewhite, iris, brow, nose, mouth_keyed, hair_front, body. */
 export type PartSizes = Record<string, PartSize | undefined>;
@@ -43,7 +56,7 @@ export interface PlaceOptions {
   canvas?: { width: number; height: number };
   /** Body includes legs: keep the part height, top at neckTopY. Default false (waist-up). */
   fullBody?: boolean;
-  /** Put nose and mouth at their landmark box centres, full landmark width (the round 4 and 5 layouts). Default false. */
+  /** Put nose and mouth at their landmark box centres, full landmark width, and keep the skull-top rule for hair_front (the round 4 and 5 layouts). Default false. */
   boxCentred?: boolean;
 }
 
@@ -140,20 +153,30 @@ export function computeLayout(parts: PartSizes, landmarks: Landmarks, options: P
     }
   }
 
-  // Front hair: width from its landmark polygon. The top may not rise above the skull top, so the width shrinks (aspect kept) until it fits at the polygon centre.
+  // Front hair: the tuft base rests on the head plate. The skull landmark is a hand polygon whose top (y 296) is 71 px above the plate crown (y 367), so the skull top is not used.
   const hair = landmarks.frontHair;
   if (!hair?.length) warn('hair_front', 'no landmark');
   else if (has('hair_front', 'hair_front')) {
     const [x0, x1] = extent(hair, 0);
     const [y0, y1] = extent(hair, 1);
-    const cy = (y0 + y1) / 2;
     const size = parts.hair_front as PartSize;
-    let w = x1 - x0;
-    if (skull?.length) {
-      const maxH = 2 * (cy - skullTop);
-      w = Math.min(w, Math.floor((maxH * size.width) / size.height));
+    const face = layout.face;
+    const faceSize = parts.face;
+    if (!options.boxCentred && face && faceSize?.crownY !== undefined && size.baseY !== undefined) {
+      const w = headWidth * HAIR_FRONT_HEAD_RATIO;
+      const h = (w * size.height) / size.width;
+      const crown = face.cy - ((face.w * faceSize.height) / faceSize.width) / 2 + faceSize.crownY * ((face.w * faceSize.height) / faceSize.width);
+      put('hair_front', 'hair_front', (x0 + x1) / 2, crown + HAIR_FRONT_OVERLAP - size.baseY * h + h / 2, w);
+    } else {
+      // No row measures: the top may not rise above the skull top, so the width shrinks (aspect kept) until it fits at the polygon centre.
+      const cy = (y0 + y1) / 2;
+      let w = x1 - x0;
+      if (skull?.length) {
+        const maxH = 2 * (cy - skullTop);
+        w = Math.min(w, Math.floor((maxH * size.width) / size.height));
+      }
+      put('hair_front', 'hair_front', (x0 + x1) / 2, cy, w);
     }
-    put('hair_front', 'hair_front', (x0 + x1) / 2, cy, w);
   }
 
   // Body: width is head width over the ratio. Top at or above neckTopY.
@@ -202,6 +225,20 @@ async function lipLine(file: string): Promise<number | undefined> {
   return undefined;
 }
 
+/** First opaque row (alpha above 8) in the centre column, and the row after the last one, as fractions of height. */
+async function centreColumnSpan(file: string): Promise<{ first: number; end: number } | undefined> {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const x = Math.floor(info.width / 2);
+  let first = -1;
+  let last = -1;
+  for (let y = 0; y < info.height; y++)
+    if (data[(y * info.width + x) * info.channels + info.channels - 1] > 8) {
+      if (first < 0) first = y;
+      last = y;
+    }
+  return first < 0 ? undefined : { first: first / info.height, end: (last + 1) / info.height };
+}
+
 /** Pixel sizes of the part PNGs in a `parts detect` output folder, keyed by file name stem. */
 export async function readPartSizes(dir: string): Promise<PartSizes> {
   const sizes: PartSizes = {};
@@ -212,6 +249,11 @@ export async function readPartSizes(dir: string): Promise<PartSizes> {
     const stem = f.slice(0, -4);
     sizes[stem] = { width: m.width, height: m.height };
     if (stem === 'eyewhite') sizes[stem].mass = await massCentre(path.join(dir, f));
+    if (stem === 'face' || stem === 'hair_front') {
+      const span = await centreColumnSpan(path.join(dir, f));
+      if (span && stem === 'face') sizes[stem].crownY = span.first;
+      if (span && stem === 'hair_front') sizes[stem].baseY = span.end;
+    }
     if (stem === 'mouth_keyed') sizes[stem].lineY = await lipLine(path.join(dir, f));
   }
   return sizes;

@@ -69,8 +69,8 @@
   "hair_front": {
    "src": "hair_front.png",
    "cx": 550,
-   "cy": 330,
-   "w": 88
+   "cy": 329,
+   "w": 127
   },
   "body": {
    "src": "body.png",

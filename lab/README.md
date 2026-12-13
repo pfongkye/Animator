@@ -130,15 +130,16 @@ node chars/fox-parts-v2/poses-sheet.mjs [posesDir] [out.png]
 Parts and `layout.json` come from `parts detect`, `fix` and `place` (see `FINDINGS.md`). Create `layers/`, `out/` and `poses/` first, then run from the installed lab:
 
 ```bash
+(cd ../packages/parts && node bin/parts.mjs fix-chin ../../lab/chars/fox-parts-v3/parts ../../lab/chars/fox-parts-v3/layout.json)   # after parts place; paints the face chin V cream
 node lib/iki-tool.mjs compose_layers_from_parts "$(cat chars/fox-parts-v3/compose-args.json)"
 node lib/iki-tool.mjs auto_rig_from_layers "$(cat chars/fox-parts-v3/rig-args.json)"                 # out/fox-parts-v3.iki
 node chars/fox-parts-v3/validate.mjs chars/fox-parts-v3/out/fox-parts-v3.iki
 node chars/fox-parts-v3/render-poses.mjs '{"modelPath":"chars/fox-parts-v3/out/fox-parts-v3.iki","outDir":"chars/fox-parts-v3/poses"}'
 node chars/fox-parts-v3/poses-sheet.mjs chars/fox-parts-v3/poses chars/fox-parts-v3/poses-sheet.png
-(cd ../packages/parts && node bin/parts.mjs check-composed <lab>/chars/fox-parts-v3/layers)   # preview lip-ticks ok
+(cd ../packages/parts && node bin/parts.mjs check-composed <lab>/chars/fox-parts-v3/layers)   # preview lip-ticks and face chin-v ok
 ```
 
-Committed results: `chars/fox-parts-v3/poses-sheet.png`, `clips/fox-parts-v3-iki.mp4` (198 frames). Defects are in `FINDINGS.md`, round 6.
+Committed results: `chars/fox-parts-v3/poses-sheet.png`, `clips/fox-parts-v3-iki.mp4` (198 frames). Defects are in `FINDINGS.md`, rounds 6 and 7.
 
 ### First fox (`chars/fox/`, source `assets/image_7fb3a3ac.jpg`)
 

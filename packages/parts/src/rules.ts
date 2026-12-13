@@ -25,6 +25,19 @@ export const LIP_TICK_OFFSET = 3;
 /** lip-ticks: rows above and below the lip_upper box that the column scan covers. Chosen: 24. */
 export const LIP_TICK_SEARCH = 24;
 
+/**
+ * chin-v: red minus blue at or above which an opaque face pixel is orange fur. Chosen: 50. Measured on fox-parts-v3 face.png: the cream muzzle is at 34 or under, the orange V at 170 or over.
+ */
+export const CHIN_ORANGE_MIN = 50;
+/**
+ * chin-v: most orange face pixels under the upper lip line, inside the mouth columns. Chosen: 10.
+ * Measured on the fox-parts-v3 composed face layer (rows 692 to 778, columns 441 to 658): 5227 before the fix, 1 after (one resampling pixel at x 516, y 734). Composition-level rule: the V is in face.png but only shows when a closed mouth uncovers it.
+ */
+export const CHIN_V_MAX_PIXELS = 10;
+
+/** chin-v: rows under the lip_upper box that the count skips. Chosen: 5. Iki's resampling blurs the legitimate orange to cream edge at the lip line over rows 687 to 691 (box bottom 686). */
+export const CHIN_V_EDGE_ROWS = 5;
+
 /** Codes of the Iki part rules. They are stable: later steps match on them. */
 export const RULE_CODES = ['outline-closed', 'mouth-green-flat', 'mouth-corners', 'edge-touch', 'iris-centred', 'interior-no-outline'] as const;
 export type RuleCode = (typeof RULE_CODES)[number];

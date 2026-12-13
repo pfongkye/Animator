@@ -49,7 +49,7 @@ Target proportions from the fox landmarks (values computed from the file):
 2a. Mouth: `w` is 0.85 times the landmark box width (`MOUTH_WIDTH_SCALE`, chosen), the part top is at the box top (within 1 px), and the upper lip line is within 5 px of the landmark corners (y 674). Nose: the bottom of the part (end of its vertical line) is on the middle of the mouth lip line at the centre column, within 1 px. The fox values (chosen): nose `cx 550, cy 626, w 96`, mouth_inner `cx 550, cy 724, w 218`. Composed on fox-parts-v3: the nose layer ends at y 677 at x 550, the lip line in `preview.png` ends at y 676, gap 1 px. The tolerance is 3 px (chosen). `lip-ticks` of `parts check-composed` on this layout: ok (limit 1 %).
 4. The body top is at or above `neckTopY` (755 px) and the body bottom is at the canvas bottom. No flat body edge shows above the canvas bottom.
 4a. The body width `w` equals head width divided by 0.7, rounded to the nearest px. For the fox, 636 / 0.7 = 908.6, so `w 909`. Head width over body `w` is 0.70 within 0.01.
-5. The `hair_front` bounding box lies inside the skull polygon top edge: its top y is at or below the skull top (y 296).
+5. The `hair_front` base rests on the face plate. Its `w` is `HAIR_FRONT_HEAD_RATIO` (0.2, chosen) of the head width: 127 for the fox. The row after its last opaque pixel in the centre column (`baseY`) lies `HAIR_FRONT_OVERLAP` (4 px, chosen) below the first opaque row of `face.png` in the centre column (`crownY`), within 1 px. Measured for fox-parts-v3: the plate crown is at y 367 and the round 6 tuft base was at y 359, a gap of 8 px at the centre and more at the sides, where the tuft base curves up. Without `crownY` or `baseY` (a part missing), the skull-top rule applies: the `hair_front` top is at or below the skull top. `boxCentred` (rounds 4 and 5) keeps the skull-top rule.
 6. A `compose-args.json` built from `layout.json` contains no hand-written `layout` values. A test fails if a `layout` entry differs from `layout.json`.
 7. Composing the fox-parts-v3 parts with `layout.json` and running `measure_layers` reports no warning that rounds 4 and 5 did not report. This one is checked by a CLI run on the fox parts, not by `npm test`.
 8. A part with no landmark produces a `warnings` entry naming the role. `parts place` exits 0 with no warning, 1 with any warning, 2 on bad usage. `layout.json` is written in every case.
@@ -99,3 +99,9 @@ Proportions for the bust rig are the waist-up values above. The full-body propor
 ## Open question
 
 None. The head-to-body ratio is closed (chosen 0.7).
+
+## Forehead tuft (round 7)
+
+Round 6 placed `hair_front` with its top at the skull top of the landmark file (y 296) and shrank it to w 88 (cx 550, cy 330). The skull polygon of `lab/chars/fox/landmarks.json` is a hand polygon of the head including the ear base. Its top (y 296) is 71 px above the crown of the head plate in `face.png` between the ears (y 367 at the centre column of the composed face). The tuft base (the lowest opaque row of the centre column of `hair_front.png`, row 111 of 120) ended at y 359, so the tuft floated 8 px above the crown at the centre in every pose and clip frame. Crops: `lab/chars/fox-parts-v3/diagnosis/tuft-before-after-rest-x6.png`, `tuft-before-after-turn-p30-x6.png`.
+
+Chosen: the placement reads the two rows from the part PNGs (`PartSize.crownY` for `face`, `PartSize.baseY` for `hair_front`, both in `readPartSizes`) and puts the tuft base 4 px under the crown (the tuft is drawn over the face, so the overlap hides the join). Width 0.2 of the head width: 127 px (round 5 hand layout: w 130, round 6: w 88). New layout: `hair_front` cx 550, cy 329, w 127 (was cy 330, w 88). All other layout entries are unchanged.
