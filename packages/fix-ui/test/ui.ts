@@ -73,7 +73,7 @@ export async function expectScreenshot(page: Page, name: string): Promise<void> 
 
 // ---------- editor helpers (use the window.__fixui test hook) ----------
 export interface EditorState {
-  part: string | null; tool: string; mirror: boolean; composed: boolean; zoom: number; grid: boolean; colour: number[];
+  part: string | null; tool: string; mirror: boolean; composed: boolean; preview: boolean; zoom: number; grid: boolean; colour: number[];
   brush: { size: number; hardness: number; opacity: number }; tolerance: number; refOn: boolean; refOpacity: number; selected: number;
   undoSteps: number; redoSteps: number; dirty: boolean; panX: number; panY: number; size: [number, number] | null;
 }
