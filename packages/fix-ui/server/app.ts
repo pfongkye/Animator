@@ -55,7 +55,7 @@ export function createApp(options: AppOptions): http.Server {
   let dir = options.dir;
   let session: SheetSession | undefined;
   /** True after Continue (or when started on a parts folder): the UI shows the parts list. */
-  let partsReady = !!options.dir && !options.sheetPath;
+  let partsReady = !!options.dir && !options.sheetPath && fs.existsSync(options.dir);
   let initial: Promise<void> | undefined;
   if (options.sheetPath) {
     initial = openSheet(fs.readFileSync(options.sheetPath), parseFlags({})).then((s) => { session = s; });
@@ -71,7 +71,7 @@ export function createApp(options: AppOptions): http.Server {
         dir: dir ?? null,
         view: session && !partsReady ? 'sheet' : partsReady ? 'parts' : 'empty',
         hasSheet: !!session,
-        needsOutDir: !dir,
+        needsOutDir: !options.sheetPath,
         flags: session?.flags ?? parseFlags({}),
       }));
     }
