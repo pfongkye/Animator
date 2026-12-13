@@ -108,11 +108,27 @@ Chosen: the placement reads the two rows from the part PNGs (`PartSize.crownY` f
 
 ### Tuft join (round 8)
 
-At rest the tuft touched the head outline only at x 540 to 553. The base of `hair_front.png` is a pointed strand, and the columns beside it end 20 to 48 px higher. Gaps from the tuft bottom to the crown (round 7): 48 px at x 485, 27 at x 500, 19 at x 520, 6 at x 560, 14 at x 580, 34 at x 600. Background showed through 98 of 127 columns at rest, 118 at turn +30 (max 49.8 px) and 88 at turn -30 (max 34.5 px).
+The base of `hair_front.png` is a pointed strand with notches. At rest the tuft touched the head outline only at x 540 to 553. Gaps from the tuft bottom to the crown (round 7): 48 px at x 485, 27 at x 500, 19 at x 520, 6 at x 560, 14 at x 580, 34 at x 600. The crown of `face.png` in the tuft columns lies at y 367 (centre) to y 375 (outer columns). The first attempt of round 8 filled each column to the centre row of the tuft box. It left a flat unoutlined block with vertical-looking sides, at turn +30 a parallelogram. It is replaced.
 
-Chosen: a part fix, `parts fix-tuft <parts-dir>` (`packages/parts/src/tuft-fix.ts`, `fillTuftBase`; see [M1-part-fixes.md](M1-part-fixes.md)). It fills each column of `hair_front.png` down to the last opaque row of the centre column, so the lowest row of the part and `baseY` do not change. `HAIR_FRONT_OVERLAP` stays 4 and the layout is unchanged: `hair_front` cx 550, cy 329, w 127. The tuft does not move toward the brows: its lowest row is the same row as in round 7 (y 371 at rest), brow tops are at y 419.6. The poses `rest`, `turn-p30`, `turn-m30`, `nod-15`, `turn-15`, `combined` and `stress` show no overlap with brows or eyes. Rejected: raising `HAIR_FRONT_OVERLAP` to 48 (moves the strand point 44 px down, 49 px above the brow tops).
+Chosen: a part fix, `parts fix-tuft <parts-dir> <layout.json>` (`packages/parts/src/tuft-fix.ts`; see [M1-part-fixes.md](M1-part-fixes.md)). It fills `hair_front.png` against the head, not against its own box:
 
-Measured after (crop view x 0, y 200, w 320, h 180, AngleX, AngleY, AngleZ forced to 0): no background between the filled tuft and the head outline at rest. At turn +30 the filled tuft follows the outline. Crops: `docs/pr-screenshots/fox-round8/tuft-before-after.png` (left before, right after; top rest, bottom turn +30).
+- The floor of each column is the crown of `face.png` in that column plus `HAIR_FRONT_OVERLAP` (4 px), converted to `hair_front` rows through the layout transform (`face` cx 550, cy 541, w 636; `hair_front` cx 550, cy 329, w 127). The floor is row 111 at the centre column and 113 to 116 at the outer columns.
+- The side edges rise `TUFT_EDGE_SLOPE` rows per column from the outermost columns (2, chosen). The old silhouette falls 1 to 2 rows per column there, so the new edge continues it. No side is vertical.
+- Columns that end above the centre column get `TUFT_TURN_MARGIN` more rows (4, chosen), because the head plate shifts under the tuft at turn +/-30 (turn -30 left 4 columns with 0.75 to 1.75 px of gap at a margin of 0).
+- Painted pixels within `TUFT_OUTLINE_RADIUS` (2.5 px, chosen) of a transparent pixel take the outline colour, the mean of the dark opaque pixels of the part (alpha 200 or more, red under 160). Anti-aliased old edge pixels that touch the fill become opaque in that colour.
+- The centre column does not change: `baseY`, `HAIR_FRONT_OVERLAP` (4) and the layout stay (`hair_front` cx 550, cy 329, w 127). Rejected: raising `HAIR_FRONT_OVERLAP` to about 19, which puts the strand point 28 px above the brow tops (y 419.6) and moves every pose layout.
+
+Measured after (crop view x 0, y 200, w 320, h 180, AngleX, AngleY, AngleZ forced to the pose, background = alpha under 128). Per canvas column inside the tuft span, background between the tuft and the head:
+
+| Pose | Columns with 1 px or more, before | after | Mean gap, before | after |
+|---|---|---|---|---|
+| rest | 54 of 126 | 26 of 127 | 14.1 px | 8.3 px |
+| turn +30 | 60 of 134 | 33 of 131 | 14.4 px | 9.5 px |
+| turn -30 | 63 of 134 | 39 of 124 | 15.6 px | 13.1 px |
+
+At rest the columns x 518 to 592 have 0 px of gap (one column with 0.75 px). At turn +30 the columns x 524 to 595 have 0 px. At turn -30 the base has 4 columns with 0.75 to 1.75 px. The remaining gap columns are the triangles outside the slanted sides, under the outer wings (x 488 to 517 and x 593 to 614 at rest, up to 59.8 px at the outermost column). Those columns hold the wing tips, not the base. Tuft lowest row: y 376, brow tops y 419.6. The poses `rest`, `turn-p30`, `turn-m30` and `nod` show no overlap with brows or eyes. `measure_layers` reports only `hair_back: missing`.
+
+Crops: `docs/pr-screenshots/fox-round8/tuft-before-after.png` (left before, right after; top rest, bottom turn +30).
 
 ## Wide shot framing (round 8)
 
