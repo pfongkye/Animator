@@ -3,17 +3,27 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { isPartId, listPartIds, readFolder } from './folder.js';
+import { checksText, checkWith, isPartId, listPartIds, readFolder } from './folder.js';
+import { ikiInstalled } from './iki.js';
+import { LayoutError, layoutPath, readLayout, writeLayout } from './layout.js';
+import { createPipeline } from './pipeline.js';
 import { applyEdits, boxesOf, continueSheet, EditError, openSheet, type Edit, type Flags, type SheetSession } from './sheet.js';
 
 export const PORT = 5174;
 /** Largest request body in bytes. Chosen: 50 MB. */
 export const MAX_BODY = 50 * 1024 * 1024;
+/** Largest part image a save accepts, in pixels. Chosen: 50 million. */
+export const MAX_SAVE_PIXELS = 50_000_000;
 
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
+/** The lab folder (Iki and lib/iki-tool.mjs live here). */
+export const LAB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'lab');
+
 export interface AppOptions {
+  /** Lab folder that holds Iki. Default: lab/ of this repository. Tests point it at a missing folder to run without Iki. */
+  ikiRoot?: string;
   /** Parts folder to serve. Set by `fix-ui <parts-dir>`. Also the folder Continue writes to. */
   dir?: string;
   /** Sheet to open at start. Set by `fix-ui --sheet <image> <out-dir>`, with dir as out-dir. */
@@ -43,6 +53,19 @@ async function readBody(req: http.IncomingMessage): Promise<Buffer> {
 async function readJson(req: http.IncomingMessage): Promise<Record<string, any>> {
   const text = (await readBody(req)).toString('utf8');
   try { return text ? JSON.parse(text) : {}; } catch { throw new HttpError(400, 'invalid JSON'); }
+}
+
+/** Decodes the PNG of a save. Throws HttpError 400 when the bytes are not a PNG within the size limit. */
+async function decodeSave(data: unknown): Promise<{ png: Buffer; image: { rgba: Uint8Array; width: number; height: number } }> {
+  if (typeof data !== 'string' || !data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new HttpError(400, 'data must be a base64 PNG');
+  const png = Buffer.from(data, 'base64');
+  try {
+    const input = sharp(png, { limitInputPixels: MAX_SAVE_PIXELS });
+    if ((await input.metadata()).format !== 'png') throw new Error('not png');
+    const { data: raw, info } = await input.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (info.width < 1 || info.height < 1) throw new Error('empty');
+    return { png, image: { rgba: new Uint8Array(raw), width: info.width, height: info.height } };
+  } catch { throw new HttpError(400, `the data is not a PNG image of at most ${MAX_SAVE_PIXELS} pixels`); }
 }
 
 function parseFlags(v: unknown): Flags {
@@ -86,6 +109,8 @@ export function createApp(options: AppOptions): http.Server {
       .then((s) => { session = s; })
       .catch((e) => { initError = (e as Error).message; });
   }
+  const pipeline = createPipeline({ ikiRoot: options.ikiRoot ?? LAB_DIR });
+  const needDir = (): string => { if (!dir) throw new HttpError(409, 'no parts folder'); return dir; };
   const need = () => { if (!session) throw new HttpError(409, 'no sheet is open'); return session; };
 
   async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
@@ -104,6 +129,70 @@ export function createApp(options: AppOptions): http.Server {
     if (route === 'GET /api/parts') {
       if (!dir) throw new HttpError(409, 'no parts folder');
       return send(res, 200, JSON.stringify({ dir, parts: await readFolder(dir) }));
+    }
+    const partId = (raw: string): string => {
+      if (!dir) throw new HttpError(409, 'no parts folder');
+      let id: string;
+      try { id = decodeURIComponent(raw); } catch { throw new HttpError(400, 'bad URL encoding'); }
+      if (!isPartId(id)) throw new HttpError(400, 'bad part id');
+      if (!listPartIds(dir).includes(id)) throw new HttpError(404, 'no such part');
+      return id;
+    };
+    const orig = /^GET \/api\/part\/([^/]+)\.orig\.png$/.exec(route);
+    if (orig) {
+      const file = path.join(dir ?? '', `${partId(orig[1])}.orig.png`);
+      if (!fs.existsSync(file)) throw new HttpError(404, 'no original saved yet');
+      return send(res, 200, fs.readFileSync(file), 'image/png');
+    }
+    const rgba = /^GET \/api\/part\/([^/]+)\/rgba$/.exec(route);
+    if (rgba) {
+      // Exact straight RGBA bytes. A canvas cannot give them back without changing semi-transparent pixels.
+      const { data, info } = await sharp(path.join(dir ?? '', `${partId(rgba[1])}.png`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-width': String(info.width), 'x-height': String(info.height) });
+      return void res.end(data);
+    }
+    const save = /^POST \/api\/part\/([^/]+)\/save$/.exec(route);
+    if (save) {
+      const id = partId(save[1]);
+      const body = await readJson(req);
+      const { png, image } = await decodeSave(body.data);
+      // Check first. Nothing is written when the folder cannot be read or checked.
+      const { checks, parts } = await checkWith(dir!, id, image);
+      const file = path.join(dir!, `${id}.png`);
+      try { fs.copyFileSync(file, path.join(dir!, `${id}.orig.png`), fs.constants.COPYFILE_EXCL); } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      }
+      fs.writeFileSync(`${file}.tmp`, png);
+      fs.renameSync(`${file}.tmp`, file);
+      fs.writeFileSync(path.join(dir!, 'checks.json'), checksText(checks));
+      return send(res, 200, JSON.stringify({ dir, parts, pipeline: await pipeline.run(dir!) }));
+    }
+    if (route === 'GET /api/layout') {
+      const file = layoutPath(needDir());
+      if (!file) return send(res, 200, JSON.stringify({ file: null, shape: null, rows: [] }));
+      try { const l = readLayout(file); return send(res, 200, JSON.stringify({ ...l, file: path.relative(needDir(), file) })); } catch (e) {
+        if (e instanceof LayoutError) throw new HttpError(422, e.message);
+        throw e;
+      }
+    }
+    if (route === 'POST /api/layout') {
+      const d = needDir();
+      const file = layoutPath(d);
+      if (!file) throw new HttpError(404, 'no layout.json');
+      const body = await readJson(req);
+      let l;
+      try { l = writeLayout(file, body.layout); } catch (e) {
+        if (e instanceof LayoutError) throw new HttpError(400, e.message);
+        throw e;
+      }
+      return send(res, 200, JSON.stringify({ ...l, file: path.relative(d, file), pipeline: await pipeline.run(d) }));
+    }
+    if (route === 'GET /api/pipeline') return send(res, 200, JSON.stringify({ iki: { installed: ikiInstalled(options.ikiRoot ?? LAB_DIR) }, last: pipeline.last() ?? null }));
+    if (route === 'POST /api/pipeline') return send(res, 200, JSON.stringify(await pipeline.run(needDir())));
+    if (route === 'GET /api/preview.png') {
+      const f = pipeline.previewFile();
+      if (!f) throw new HttpError(404, 'no composed preview');
+      return send(res, 200, fs.readFileSync(f), 'image/png');
     }
     const png = /^GET \/api\/part\/([^/]+)\.png$/.exec(route);
     if (png) {
@@ -176,7 +265,7 @@ export function createApp(options: AppOptions): http.Server {
     send(res, 200, fs.readFileSync(file), TYPES[path.extname(file)] ?? 'application/octet-stream');
   }
 
-  return http.createServer((req, res) => {
+  const server = http.createServer((req, res) => {
     const run = (async () => {
       const denied = allowed(req);
       if (denied) throw denied;
@@ -190,4 +279,6 @@ export function createApp(options: AppOptions): http.Server {
       send(res, 500, JSON.stringify({ error: (e as Error).message }));
     });
   });
+  server.on('close', () => pipeline.dispose());
+  return server;
 }

@@ -23,6 +23,14 @@ export function copyFixture(): string {
   return d;
 }
 
+/** Copies the fox-parts-v3 character: parts/ and layout.json (which sits next to parts/). Returns the folder of the copy and its parts folder. */
+export function copyCharacter(): { root: string; parts: string } {
+  const root = tmpDir();
+  fs.cpSync(FIXTURE, path.join(root, 'parts'), { recursive: true });
+  fs.copyFileSync(path.join(FIXTURE, '..', 'layout.json'), path.join(root, 'layout.json'));
+  return { root, parts: path.join(root, 'parts') };
+}
+
 /** Runs the real `parts detect` CLI. */
 export function partsDetect(sheet: string, out: string, ...flags: string[]): void {
   execFileSync('node', [PARTS_BIN, 'detect', sheet, out, ...flags], { stdio: 'pipe' });

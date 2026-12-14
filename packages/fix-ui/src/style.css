@@ -17,7 +17,17 @@ button.primary { background: #1565c0; border-color: #1565c0; color: #fff; }
 .badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; }
 .badge.pass { background: #c8e6c9; color: #1b5e20; }
 .badge.fail { background: #ffcdd2; color: #b71c1c; }
-#stage { flex: 1; position: relative; min-width: 0; background: #cfd8dc; }
+#stage { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #cfd8dc; }
+#viewport { flex: 1; position: relative; min-height: 0; }
+#toolbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: #eceff1; border-bottom: 1px solid #cfd8dc; }
+#toolbar[hidden] { display: none; }
+#toolbar button { padding: 3px 8px; }
+button.on { background: #1565c0; border-color: #1565c0; color: #fff; }
+.tools { margin-top: 14px; border-top: 1px solid #cfd8dc; padding-top: 8px; }
+.tools .field input[type=number] { width: 70px; flex: none; }
+.tools .field input[type=color] { width: 40px; height: 24px; padding: 0; flex: none; }
+.tools .field span.note { width: auto; }
+.tools .actions { margin: 6px 0; }
 #canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #hint { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: #546e7a; font-size: 15px; pointer-events: none; }
 #side { width: 320px; flex: none; display: flex; flex-direction: column; background: #fff; border-left: 1px solid #cfd8dc; overflow-y: auto; }
@@ -36,3 +46,10 @@ button.primary { background: #1565c0; border-color: #1565c0; color: #fff; }
 #ai-slot { flex: none; margin: 12px; padding: 14px 10px; border: 2px dashed #b0bec5; border-radius: 6px; color: #78909c; text-align: center; font-size: 12px; }
 .err { color: #b71c1c; }
 .failure span { display: block; }
+.layout-grid { display: grid; grid-template-columns: 1fr 62px 62px 62px; gap: 3px 4px; align-items: center; margin: 6px 0; }
+.layout-grid .role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.layout-grid input { width: 100%; min-width: 0; font: inherit; padding: 2px 3px; }
+.tools summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.composed-ok { border: 1px solid #a5d6a7; background: #e8f5e9; border-radius: 4px; padding: 6px 8px; margin: 6px 0; }
+.composed-ok b, .composed-ok span { display: block; }
+.steps { margin: 4px 0; padding-left: 18px; font-size: 12px; color: #455a64; }
