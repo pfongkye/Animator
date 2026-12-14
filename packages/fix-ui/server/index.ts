@@ -31,6 +31,8 @@ export async function main(argv: string[]): Promise<number> {
     app.once('error', reject);
     app.listen(PORT, '127.0.0.1', resolve);
   }).catch((e) => { console.error(`fix-ui: ${(e as Error).message}`); process.exit(1); });
+  // Closing the server removes lab/.fix-ui/run-* (the pipeline work folder).
+  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.once(sig, () => { app.closeAllConnections(); app.close(() => process.exit(0)); });
   console.log(`fix-ui listening on http://localhost:${PORT}/`);
   return await new Promise<number>(() => {}); // runs until killed
 }

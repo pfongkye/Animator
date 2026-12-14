@@ -3,6 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { approve, ApprovalError, clearApproved, currentFailures, readApproved } from './approval.js';
 import { checksText, checkWith, isPartId, listPartIds, readFolder } from './folder.js';
 import { ikiInstalled } from './iki.js';
 import { LayoutError, layoutPath, readLayout, writeLayout } from './layout.js';
@@ -140,6 +141,7 @@ export function createApp(options: AppOptions): http.Server {
     fs.writeFileSync(`${file}.tmp`, png);
     fs.renameSync(`${file}.tmp`, file);
     fs.writeFileSync(path.join(dir!, 'checks.json'), checksText(checks));
+    clearApproved(dir!); // an edit voids the approval and its waivers
     return { dir, parts, pipeline: await pipeline.run(dir!) };
   }
 
@@ -223,6 +225,18 @@ export function createApp(options: AppOptions): http.Server {
       previews.delete(String(body.id));
       return send(res, 200, JSON.stringify(out));
     }
+    if (route === 'GET /api/approval') {
+      const d = needDir();
+      return send(res, 200, JSON.stringify({ approved: readApproved(d), failures: await currentFailures(d) }));
+    }
+    if (route === 'POST /api/approve') {
+      const d = needDir();
+      const body = await readJson(req);
+      try { return send(res, 200, JSON.stringify({ approved: await approve(d, body.reasons) })); } catch (e) {
+        if (e instanceof ApprovalError) throw new HttpError(400, e.message);
+        throw e;
+      }
+    }
     if (route === 'GET /api/layout') {
       const file = layoutPath(needDir());
       if (!file) return send(res, 200, JSON.stringify({ file: null, shape: null, rows: [] }));
@@ -241,6 +255,7 @@ export function createApp(options: AppOptions): http.Server {
         if (e instanceof LayoutError) throw new HttpError(400, e.message);
         throw e;
       }
+      clearApproved(d); // approved.json holds the sha256 of layout.json
       return send(res, 200, JSON.stringify({ ...l, file: path.relative(d, file), pipeline: await pipeline.run(d) }));
     }
     if (route === 'GET /api/pipeline') return send(res, 200, JSON.stringify({ iki: { installed: ikiInstalled(options.ikiRoot ?? LAB_DIR) }, last: pipeline.last() ?? null }));
@@ -302,6 +317,7 @@ export function createApp(options: AppOptions): http.Server {
         if (e instanceof EditError) throw new HttpError(400, e.message);
         throw e;
       }
+      clearApproved(out); // new parts void an old approval
       dir = out;
       partsReady = true;
       return send(res, 200, JSON.stringify({ dir, parts: await readFolder(dir) }));

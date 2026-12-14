@@ -2,6 +2,7 @@
 // No framework. The canvas draws the part or the sheet. Everything else is plain DOM.
 import { $, api, h } from './dom.js';
 import { ai } from './ai.js';
+import { approval } from './approval.js';
 import { editor } from './editor.js';
 
 const LABELS = ['face', 'hair_front', 'eyewhite', 'iris', 'brow', 'nose', 'mouth_keyed', 'mouth_interior', 'body', 'unknown'] as const;
@@ -134,6 +135,7 @@ async function loadParts(): Promise<void> {
   parts = r.parts;
   view = 'parts';
   await loadLayout();
+  await approval.refresh();
   if (selectedPart && !parts.some((p) => p.id === selectedPart)) selectedPart = undefined;
   render();
   if (selectedPart) await selectPart(selectedPart);
@@ -219,6 +221,7 @@ function renderPreviewPanel(): HTMLElement {
     h('h2', {}, 'Composed preview'),
     h('p', { dataset: { testid: 'preview-status' } }, previewText()),
     ...rows,
+    ...approval.waivedParts().map((id) => h('p', { dataset: { testid: 'preview-known-problem', part: id } }, `${id} `, approval.marker(id)!)),
     ...(steps.length ? [h('details', {}, h('summary', {}, 'After-save steps'), h('ul', { class: 'steps', dataset: { testid: 'steps' } }, ...steps))] : []),
     h('div', { class: 'actions' }, h('button', { type: 'button', disabled: pipeBusy, dataset: { testid: 'update-preview' }, onclick: () => void runPipeline(() => api('/api/pipeline', {})) }, 'Update preview')),
   );
@@ -268,6 +271,7 @@ async function saveLayout(): Promise<void> {
     const r = await api<{ file: string; rows: LayoutRow[]; pipeline: Pipeline }>('/api/layout', { layout: body });
     layoutRows = r.rows; layoutFile = r.file; layoutDraft = new Map(); layoutEl = buildLayoutPanel();
     pipeBusy = false;
+    void approval.refresh();
     await applyPipeline(r.pipeline);
   } catch (e) {
     pipeBusy = false; layoutError = (e as Error).message;
@@ -293,7 +297,7 @@ function renderPartsList(): void {
       class: `row${p.id === selectedPart ? ' selected' : ''}`,
       dataset: { testid: 'part-row', id: p.id },
       onclick: () => void selectPart(p.id),
-    }, h('span', { class: 'name' }, p.id), ...(editor.isDirty(p.id) ? [h('span', { class: 'note', dataset: { testid: 'edited' } }, 'edited')] : []), h('span', { class: `badge ${p.passed ? 'pass' : 'fail'}`, dataset: { testid: 'badge' } }, p.passed ? 'pass' : 'fail')));
+    }, h('span', { class: 'name' }, p.id), ...(editor.isDirty(p.id) ? [h('span', { class: 'note', dataset: { testid: 'edited' } }, 'edited')] : []), ...[approval.marker(p.id)].filter((m): m is HTMLElement => !!m), h('span', { class: `badge ${p.passed ? 'pass' : 'fail'}`, dataset: { testid: 'badge' } }, p.passed ? 'pass' : 'fail')));
   }
 }
 
@@ -540,10 +544,12 @@ aiToggle.addEventListener('change', () => {
 });
 
 async function init(): Promise<void> {
+  approval.init(render);
   ai.init({
     status: (t) => { status.textContent = t; },
     accepted: async (id, data: { parts: PartInfo[]; pipeline: Pipeline }) => {
       parts = data.parts;
+      await approval.refresh();
       editor.discard(id);
       await selectPart(id);
       void applyPipeline(data.pipeline);
@@ -553,7 +559,7 @@ async function init(): Promise<void> {
   ai.root.hidden = true;
   editor.init({
     onChange: render,
-    onSaved: (p, pl) => { parts = p; render(); void applyPipeline(pl as Pipeline); },
+    onSaved: (p, pl) => { parts = p; void approval.refresh(); render(); void applyPipeline(pl as Pipeline); },
     onSaving: (saving) => { pipeBusy = saving; editor.setPreview(undefined, previewText()); render(); },
     status: (t) => { status.textContent = t; },
   });
