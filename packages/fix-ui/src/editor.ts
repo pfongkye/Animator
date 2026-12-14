@@ -463,6 +463,8 @@ export const editor = {
   /** The options, selection actions and zoom controls. Append to the side panel. */
   get panel(): HTMLElement { return controls; },
   isDirty: (id: string): boolean => !!sessions.get(id)?.dirty,
+  /** Forgets the edits of a part, so the next load reads the file again. Used after Accept rewrote the file. */
+  discard(id: string): void { sessions.delete(id); },
   async load(id: string): Promise<void> {
     let s = sessions.get(id);
     if (!s) {

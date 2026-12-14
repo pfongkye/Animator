@@ -5,9 +5,11 @@ import { createApp, PORT } from './app.js';
 
 export { PORT, createApp };
 
-const USAGE = 'usage: fix-ui <parts-dir>\n       fix-ui --sheet <image> <out-dir>';
+const USAGE = 'usage: fix-ui [--offline] <parts-dir>\n       fix-ui [--offline] --sheet <image> <out-dir>\n--offline: AI-guided mode uses recorded drawings and makes no network call';
 
-export async function main(args: string[]): Promise<number> {
+export async function main(argv: string[]): Promise<number> {
+  const offline = argv.includes('--offline');
+  const args = argv.filter((a) => a !== '--offline');
   const rest = args.filter((a) => a !== '--sheet');
   const sheet = args[0] === '--sheet';
   if (rest.length !== (sheet ? 2 : 1) || (args.includes('--sheet') && !sheet) || rest.some((a) => a.startsWith('--'))) {
@@ -24,7 +26,7 @@ export async function main(args: string[]): Promise<number> {
       return 1;
     }
   }
-  const app = sheet ? createApp({ sheetPath: rest[0], dir: path.resolve(rest[1]) }) : createApp({ dir: path.resolve(rest[0]) });
+  const app = sheet ? createApp({ sheetPath: rest[0], dir: path.resolve(rest[1]), offline }) : createApp({ dir: path.resolve(rest[0]), offline });
   await new Promise<void>((resolve, reject) => {
     app.once('error', reject);
     app.listen(PORT, '127.0.0.1', resolve);

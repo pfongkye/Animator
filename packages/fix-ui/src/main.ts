@@ -1,6 +1,7 @@
 // Character fix UI: open a parts folder, open a whole sheet, cut step, show checks, edit parts (src/editor.ts).
 // No framework. The canvas draws the part or the sheet. Everything else is plain DOM.
 import { $, api, h } from './dom.js';
+import { ai } from './ai.js';
 import { editor } from './editor.js';
 
 const LABELS = ['face', 'hair_front', 'eyewhite', 'iris', 'brow', 'nose', 'mouth_keyed', 'mouth_interior', 'body', 'unknown'] as const;
@@ -35,6 +36,7 @@ let view: View = 'empty';
 let needsOutDir = false;
 let parts: PartInfo[] = [];
 let selectedPart: string | undefined;
+let aiMode = false;
 
 let sheetImg: HTMLImageElement | undefined;
 let sheetSize = { width: 0, height: 0 };
@@ -149,6 +151,7 @@ const OVERLAY_RULES = new Set(['edge-touch']);
 function renderPartPanel(): void {
   panel.replaceChildren();
   const p = parts.find((q) => q.id === selectedPart);
+  if (aiMode) { void ai.show(p); return; }
   if (!p) { panel.append(h('p', { class: 'note' }, 'Select a part to see its checks.')); appendFolderPanels(); return; }
   panel.append(
     h('h2', {}, p.id, ' ', h('span', { class: `badge ${p.passed ? 'pass' : 'fail'}` }, p.passed ? 'pass' : 'fail')),
@@ -525,7 +528,29 @@ function render(): void {
 
 window.addEventListener('resize', draw);
 
+// ---------- AI-guided mode ----------
+const aiToggle = $<HTMLInputElement>('ai-toggle');
+aiToggle.addEventListener('change', () => {
+  aiMode = aiToggle.checked;
+  document.body.classList.toggle('ai', aiMode);
+  $('ai-slot').prepend(ai.root);
+  ai.root.hidden = !aiMode;
+  render();
+  requestAnimationFrame(draw); // the canvas is narrower or wider now
+});
+
 async function init(): Promise<void> {
+  ai.init({
+    status: (t) => { status.textContent = t; },
+    accepted: async (id, data: { parts: PartInfo[]; pipeline: Pipeline }) => {
+      parts = data.parts;
+      editor.discard(id);
+      await selectPart(id);
+      void applyPipeline(data.pipeline);
+    },
+  });
+  $('ai-slot').prepend(ai.root);
+  ai.root.hidden = true;
   editor.init({
     onChange: render,
     onSaved: (p, pl) => { parts = p; render(); void applyPipeline(pl as Pipeline); },
