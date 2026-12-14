@@ -1,6 +1,6 @@
 # fix-ui
 
-Character fix UI (M1b), parts A and B: open a parts folder or a whole sheet, cut the sheet, see the check results, edit a part and save it. Spec: [specs/M1b-character-fix-ui.md](../../specs/M1b-character-fix-ui.md). Acceptance criteria 1 to 17 are built.
+Character fix UI (M1b), parts A, B and C1: open a parts folder or a whole sheet, cut the sheet, see the check results, edit a part and save it. Spec: [specs/M1b-character-fix-ui.md](../../specs/M1b-character-fix-ui.md). Acceptance criteria 1 to 22 are built. Criteria 23 to 30 (approval) are not.
 
 ## Start
 
@@ -8,7 +8,10 @@ Character fix UI (M1b), parts A and B: open a parts folder or a whole sheet, cut
 npm install
 npm start -- <parts-dir>
 npm start -- --sheet <image> <out-dir>
+npm start -- --offline <parts-dir>
 ```
+
+`--offline` makes AI-guided mode use `StubRedraw` (recorded drawings, no network call). Without `--offline`, `GeminiRedraw` is used when `GEMINI_API_KEY` is set and `StubRedraw` when it is not. The panel names the redraw in use.
 
 `npm start` builds the front end into `dist/` (`vite build`) and then runs `node bin/fix-ui.mjs` with your arguments. After one build you can run `node bin/fix-ui.mjs ...` directly.
 
@@ -148,3 +151,28 @@ The side column has an empty dashed slot (`#ai-slot`) for the AI-guided panel an
 ## Flaky test found
 
 Test 10 (trim flag) once timed out. Cause: a flag change detects the sheet again, and Continue stayed enabled during that call. On a loaded machine the click reached the server before the new detection finished. The late answer then put the page back in the sheet view, so no part row appeared. Continue is now disabled while detection runs. Test 10b holds the detection answer back and fails without the fix.
+
+## AI-guided mode
+
+The "AI-guided" checkbox in the header replaces the side panel with one card per failure of the selected part.
+
+- **Card.** The rule, the plain-words sentence, measured and limit, the proposal, a before and after picture, and the buttons Accept, Reject and Edit. All sentences come from one table, `server/rules-text.ts`. It also holds the "what you will see" sentence per rule code for the approval step (PR C2).
+- **Pixel fix.** A rule in the `parts fix` table (`mouth-corners` on `mouth_keyed`: `trim-mouth-flicks`, `interior-no-outline` on `mouth_interior`: `clean-mouth-interior`) gets that fix. The after picture is the real result of `fixPart`, computed in memory on the file as saved. It is shown at once and costs nothing. Edit shows the fix parameter `scale`, 1 to 4 (chosen), default 1.
+- **Redraw.** `outline-closed`, `mouth-green-flat` and `edge-touch` (and a rule with a redraw sentence on a part with no pixel fix) get a redraw prompt from `server/prompts.ts`: magenta background `#FF00FF`, wide margins, nothing on the border, bottom-right corner empty, no text, and part-specific lines. The call happens only when you press "Draw it". Edit shows the prompt as editable text. The text in the box is what `Redraw.redraw(partId, prompt, referencePath)` receives. The returned picture is cut from its background with the `parts detect` code, then checked with the `parts check` rules, and the card shows pass or fail.
+- **No proposal.** `iris-centred` has none. The card says to use the edit tools.
+- **Reference image.** `--reference` is not a flag. The server uses `reference.png` or `reference.jpg` in the parts folder, else the sheet of `--sheet`, else the part itself.
+- **Accept** writes the part through the save path of the editor: check, `<part>.orig.png` once, the PNG, `checks.json`, then the after-save pipeline. **Reject** sends nothing and changes no file. A preview writes no file either. Preview results are kept in the server for Accept, at most 20 (chosen), and each is used once.
+- **Routes.** `GET /api/proposals?part=<id>`, `POST /api/proposal/preview` (`{part, rule, params | prompt}`), `POST /api/proposal/accept` (`{id}`). POST routes keep the Host, Origin and Content-Type checks.
+- **Approval bar.** `#approval-bar` in `#ai-slot` is empty. PR C2 fills it.
+
+### GeminiRedraw
+
+`server/redraw-gemini.ts` calls the Gemini `generateContent` REST endpoint with the prompt and the reference image. The model name `gemini-2.5-flash-image` is chosen. **It is untested against the real service.** The sandbox blocks the API, so the request and response shapes follow the public documentation only. Tests mock `fetch` and check the request, the missing-key error and that the key is in no error text.
+
+The key is read from `GEMINI_API_KEY` at the moment of each call. It goes in the `x-goog-api-key` header only. It is not logged, not stored and not in error text. Without the key the call fails with "GEMINI_API_KEY is not set".
+
+Cost, from [docs/decisions.md](../../docs/decisions.md): about US$0.04 per image (unverified). A character needs 15 to 25 images, so US$0.60 to US$1.00. Set a billing budget alert on the API account.
+
+### StubRedraw
+
+Returns `test/recorded/<part>.png` (`body.png`, `mouth_keyed.png`, copies of `assets/image_d18bf56b.png` and `assets/image_44c08d26.png`) and keeps every call it received in `calls`. A part with no recording fails with "offline mode has no recorded drawing for <part>".
