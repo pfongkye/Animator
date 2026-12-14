@@ -1,6 +1,6 @@
 # fix-ui
 
-Character fix UI (M1b), parts A and B: open a parts folder or a whole sheet, cut the sheet, see the check results, edit a part and save it. Spec: [specs/M1b-character-fix-ui.md](../../specs/M1b-character-fix-ui.md). Acceptance criteria 1 to 17 are built.
+Character fix UI (M1b), parts A, B, C1 and C2: open a parts folder or a whole sheet, cut the sheet, see the check results, edit a part and save it. Spec: [specs/M1b-character-fix-ui.md](../../specs/M1b-character-fix-ui.md). Acceptance criteria 1 to 32 are built.
 
 ## Start
 
@@ -8,7 +8,10 @@ Character fix UI (M1b), parts A and B: open a parts folder or a whole sheet, cut
 npm install
 npm start -- <parts-dir>
 npm start -- --sheet <image> <out-dir>
+npm start -- --offline <parts-dir>
 ```
+
+`--offline` makes AI-guided mode use `StubRedraw` (recorded drawings, no network call). Without `--offline`, `GeminiRedraw` is used when `GEMINI_API_KEY` is set and `StubRedraw` when it is not. The panel names the redraw in use.
 
 `npm start` builds the front end into `dist/` (`vite build`) and then runs `node bin/fix-ui.mjs` with your arguments. After one build you can run `node bin/fix-ui.mjs ...` directly.
 
@@ -89,7 +92,8 @@ Unedited entries and PNGs stay byte-identical.
 
 ## Tests
 
-`npm test` runs offline. It needs no network and no `GEMINI_API_KEY`.
+`npm test` runs offline. It needs no network and no `GEMINI_API_KEY`. `test/setup-offline.ts` deletes `GEMINI_API_KEY` and makes `fetch` throw for every host except `127.0.0.1`, `localhost` and `[::1]` (criterion 32). `test/offline.test.ts` checks both.
+- `test/approval.test.ts`: criteria 23 to 30 against the server and in Chromium, and `approved.json` read by `packages/animate` `parseApproved`.
 
 - `test/api.test.ts`: criteria 1 to 10 against the server.
 - `test/review-fixes.test.ts`: Host, Origin and Content-Type checks, malformed URLs, a bad `--sheet` file, the preview route, stale PNGs and packaging.
@@ -98,7 +102,7 @@ Unedited entries and PNGs stay byte-identical.
 - `test/pipeline.test.ts`: layout routes and validation, criteria 18 and 19 with Iki (skipped with a visible reason when Iki is missing) and without Iki, pipeline rules.
 - `test/preview-ui.test.ts`: layout editor and preview in Chromium, with and without Iki.
 - `test/tools.test.ts`: the tools in Chromium (undo, selection limits, pan, grid, eyedropper, mirror, shortcuts, reference, save).
-- `test/screenshots.test.ts`: seven screenshot states at 1280x800 and UI checks, using Chromium from `@sparticuz/chromium` through `playwright-core`. `test/global-setup.ts` builds the front end once for all files.
+- `test/screenshots.test.ts`: the screenshot states at 1280x800 and UI checks, using Chromium from `@sparticuz/chromium` through `playwright-core`. `test/global-setup.ts` builds the front end once for all files.
 
 Baselines are in `test/screenshots/`. A failing comparison writes the new image to `test/screenshots/__actual__/` (ignored by git). Copies with readable names are in `docs/pr-screenshots/fix-ui-sheet-open/` and `docs/pr-screenshots/fix-ui-tools/` (editing, selection-active, save-changes-check-before, save-changes-check-after). The `failing-part` baseline was regenerated: a selected part now shows the toolbar and the tool options.
 
@@ -137,14 +141,63 @@ Reused from `packages/animate`: the Iki call (`node lib/iki-tool.mjs compose_lay
 
 Lip ticks and mouth width, measured on a copy of fox-parts-v3: `mouth_inner.w` 200 gives 0 % and 320 gives 7.2 %. The limit is 1 %.
 
-## Not built yet
+## Not built
 
-- AI-guided mode and `Redraw` implementations (20 to 22). `server/redraw.ts` holds the interface only.
-- Approval and known problems (23 to 30).
-- Screenshot states: AI proposal, Known problems panel, approved with no problems, approved with known problems. Five of the nine in criterion 31 are built. The `layout-editor`, `preview-with-iki` and `preview-without-iki` images are extra baselines, not part of the nine.
+- `Redraw` through the real service is untested (see GeminiRedraw).
+- The composed rules (`check-composed`) are not part of approval. Only the part failures of `checks.json` can be waived.
 
-The side column has an empty dashed slot (`#ai-slot`) for the AI-guided panel and the approval bar.
+The nine screenshot states of criterion 31 are `default`, `sheet-with-boxes`, `failing-part`, `editing`, `selection-active`, `ai-proposal`, `known-problems-panel`, `approved-no-problems` and `approved-known-problems`. The other baselines (`ai-proposal-redraw`, `confirmation`, `layout-editor`, `preview-with-iki`, `preview-without-iki`, `save-changes-check-before`, `save-changes-check-after`) are extra. Readable copies are in `docs/pr-screenshots/fix-ui-approval/`.
 
 ## Flaky test found
 
 Test 10 (trim flag) once timed out. Cause: a flag change detects the sheet again, and Continue stayed enabled during that call. On a loaded machine the click reached the server before the new detection finished. The late answer then put the page back in the sheet view, so no part row appeared. Continue is now disabled while detection runs. Test 10b holds the detection answer back and fails without the fix.
+
+## AI-guided mode
+
+The "AI-guided" checkbox in the header replaces the side panel with one card per failure of the selected part.
+
+- **Card.** The rule, the plain-words sentence, measured and limit, the proposal, a before and after picture, and the buttons Accept, Reject and Edit. All sentences come from one table, `server/rules-text.ts`. It also holds the "what you will see" sentence per rule code for the approval step (PR C2).
+- **Pixel fix.** A rule in the `parts fix` table (`mouth-corners` on `mouth_keyed`: `trim-mouth-flicks`, `interior-no-outline` on `mouth_interior`: `clean-mouth-interior`) gets that fix. The after picture is the real result of `fixPart`, computed in memory on the file as saved. It is shown at once and costs nothing. Edit shows the fix parameter `scale`, 1 to 4 (chosen), default 1.
+- **Redraw.** `outline-closed`, `mouth-green-flat` and `edge-touch` (and a rule with a redraw sentence on a part with no pixel fix) get a redraw prompt from `server/prompts.ts`: magenta background `#FF00FF`, wide margins, nothing on the border, bottom-right corner empty, no text, and part-specific lines. The call happens only when you press "Draw it". Edit shows the prompt as editable text. The text in the box is what `Redraw.redraw(partId, prompt, referencePath)` receives. The returned picture is cut from its background with the `parts detect` code, then checked with the `parts check` rules, and the card shows pass or fail.
+- **No proposal.** `iris-centred` has none. The card says to use the edit tools.
+- **Reference image.** `--reference` is not a flag. The server uses `reference.png` or `reference.jpg` in the parts folder, else the sheet of `--sheet`, else the part itself.
+- **Accept** writes the part through the save path of the editor: check, `<part>.orig.png` once, the PNG, `checks.json`, then the after-save pipeline. **Reject** sends nothing and changes no file. A preview writes no file either. Preview results are kept in the server for Accept, at most 20 (chosen), and each is used once.
+- **Routes.** `GET /api/proposals?part=<id>`, `POST /api/proposal/preview` (`{part, rule, params | prompt}`), `POST /api/proposal/accept` (`{id}`). POST routes keep the Host, Origin and Content-Type checks.
+- **Approval bar.** `#approval-bar` in `#ai-slot` holds the approval (next section).
+
+### GeminiRedraw
+
+`server/redraw-gemini.ts` calls the Gemini `generateContent` REST endpoint with the prompt and the reference image. The model name `gemini-2.5-flash-image` is chosen. **It is untested against the real service.** The sandbox blocks the API, so the request and response shapes follow the public documentation only. Tests mock `fetch` and check the request, the missing-key error and that the key is in no error text.
+
+The key is read from `GEMINI_API_KEY` at the moment of each call. It goes in the `x-goog-api-key` header only. It is not logged, not stored and not in error text. Without the key the call fails with "GEMINI_API_KEY is not set".
+
+Cost, from [docs/decisions.md](../../docs/decisions.md): about US$0.04 per image (unverified). A character needs 15 to 25 images, so US$0.60 to US$1.00. Set a billing budget alert on the API account.
+
+### StubRedraw
+
+Returns `test/recorded/<part>.png` (`body.png`, `mouth_keyed.png`, copies of `assets/image_d18bf56b.png` and `assets/image_44c08d26.png`) and keeps every call it received in `calls`. A part with no recording fails with "offline mode has no recorded drawing for <part>".
+
+## Approval and known problems
+
+The approval bar sits under the side panel, also in AI-guided mode.
+
+1. With failures, the **Known problems** panel lists each failure: part, rule, measured, limit, the plain sentence, the "What you will see" sentence (both from `server/rules-text.ts`) and a reason box.
+2. **Approve** stays disabled until every failure has a reason that is not blank after trim. A failure that is fixed leaves the list. The button reads "Approve", "Approve with 1 known problem" or "Approve with N known problems".
+3. With N > 0 the button opens a confirmation with N rows and the buttons "Approve with N known problems" and "Go back". Go back writes nothing. With N = 0 the button writes at once.
+4. The server writes `approved.json` in the parts folder (name chosen) through a temp file and a rename. After that, the parts list rows and the composed preview panel show a "known problem" marker for each waived part. The tooltip is the reason. A part with 2 waivers shows one "rule: reason" line each. The markers are read from `approved.json`, so a reload keeps them.
+5. Any part save (editor or AI Accept), a layout save, or Continue on the folder deletes `approved.json`. The markers go with it.
+
+Routes: `GET /api/approval` returns `{approved, failures}`. `POST /api/approve` takes `{reasons: {"<part>/<rule>": "text"}}` and answers 400 when a failure has no reason.
+
+```json
+{
+  "approvedAt": "2026-01-01T12:00:00.000Z",
+  "parts": { "body.png": "<sha256 of the PNG bytes>", "brow.png": "..." },
+  "layout": "<sha256 of layout.json, or null when the character has none>",
+  "waived": [
+    { "part": "body", "rule": "edge-touch", "measured": 285, "limit": 0, "reason": "The film shows the body from the chest up.", "waivedAt": "2026-01-01T12:00:00.000Z" }
+  ]
+}
+```
+
+`waived[].part` is the part id (`body`), the same name `animate` takes from `checks.json`. `waived` is `[]` when no failure remains. Pass the file to the film run: `animate <sheet> --approved <parts-dir>/approved.json`. `animate` lists each waiver in its report and marks the matching problem. `test/approval.test.ts` feeds the written file to `parseApproved` of `packages/animate`.

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { copyFixture, partsDetect, SHEET1, SHEET2, tmpDir } from './helpers.js';
+import { StubRedraw } from '../server/redraw.js';
+import { copyFixture, failingParts, partsDetect, SHEET1, SHEET2, tmpDir } from './helpers.js';
 import { dragPixels, expectScreenshot, open, selectPart, setColour, state, useBrowser, at } from './ui.js';
 
 useBrowser();
@@ -220,8 +221,94 @@ describe('UI behaviour', () => {
     expect(fs.readFileSync(path.join(out, 'mouth_keyed.png')).equals(fs.readFileSync(path.join(ref, 'mouth_keyed.png')))).toBe(true);
   });
 
-  it('keeps an empty slot for the AI-guided panel', async () => {
+  it('keeps the slot for the approval bar and shows the AI-guided panel when the toggle is on', async () => {
     const page = await open({ dir: copyFixture() });
-    expect(await page.locator('#ai-slot[data-slot="ai-guided-and-approval"]').isVisible()).toBe(true);
+    expect(await page.locator('#ai-slot[data-slot="ai-guided-and-approval"] [data-testid=approval-bar]').count()).toBe(1);
+    expect(await page.locator('[data-testid=ai-panel]').isVisible()).toBe(false);
+    await page.check('[data-testid=ai-toggle]');
+    expect(await page.locator('[data-testid=ai-panel]').isVisible()).toBe(true);
+  });
+
+});
+
+describe('screenshots at 1280x800 (criterion 31, PR C states)', () => {
+  /** Sheet 1 after `parts detect`. */
+  function sheet1(): string { const dir = path.join(tmpDir(), 'parts'); partsDetect(SHEET1, dir); return dir; }
+
+  it('ai-proposal: sheet 1 mouth-corners, trim-mouth-flicks, before and after', async () => {
+    const page = await open({ dir: sheet1(), redraw: new StubRedraw() });
+    await page.check('[data-testid=ai-toggle]');
+    await page.locator('[data-testid=part-row][data-id=mouth_keyed]').click();
+    await page.waitForSelector('[data-testid=proposal][data-rule=mouth-corners] [data-testid=after]');
+    expect(await page.locator('[data-testid=after-result]').innerText()).toContain('measured 4.9');
+    await page.mouse.move(1000, 760);
+    await expectScreenshot(page, 'ai-proposal');
+    expect(page.errors).toEqual([]);
+  });
+
+  it('ai-proposal-redraw: sheet 1 body edge-touch, redraw prompt and the recorded drawing from StubRedraw', async () => {
+    const page = await open({ dir: sheet1(), redraw: new StubRedraw() });
+    await page.check('[data-testid=ai-toggle]');
+    await page.locator('[data-testid=part-row][data-id=body]').click();
+    await page.locator('[data-testid=preview]').click();
+    await page.waitForSelector('[data-testid=proposal][data-rule=edge-touch] [data-testid=after]');
+    await page.mouse.move(1000, 760);
+    await expectScreenshot(page, 'ai-proposal-redraw');
+    expect(page.errors).toEqual([]);
+  });
+});
+
+describe('screenshots at 1280x800 (criterion 31, PR C2 states)', () => {
+  const type = async (page: any, part: string, text: string) => page.fill(`[data-testid=reason][data-part=${part}]`, text);
+
+  it('known-problems-panel: sheet 1 body edge-touch and mouth-corners with typed reasons, before approval', async () => {
+    const page = await open({ dir: failingParts(2) });
+    await page.locator('[data-testid=part-row][data-id=body]').click();
+    await page.waitForSelector('[data-testid=known-problem-row][data-part=body]');
+    await type(page, 'body', 'The film shows the body from the chest up.');
+    await type(page, 'mouth_keyed', 'The ticks sit under the line art.');
+    await page.mouse.move(1000, 30);
+    await expectScreenshot(page, 'known-problems-panel');
+    expect(page.errors).toEqual([]);
+  });
+
+  it('confirmation: the dialog lists the 2 rows', async () => {
+    const page = await open({ dir: failingParts(2) });
+    await page.waitForSelector('[data-testid=known-problem-row][data-part=body]');
+    await type(page, 'body', 'The film shows the body from the chest up.');
+    await type(page, 'mouth_keyed', 'The ticks sit under the line art.');
+    await page.click('[data-testid=approve]');
+    await page.waitForSelector('[data-testid=confirm-row]');
+    expect(await page.locator('[data-testid=confirm-row]').count()).toBe(2);
+    await page.mouse.move(1000, 30);
+    await expectScreenshot(page, 'confirmation');
+    expect(page.errors).toEqual([]);
+  });
+
+  it('approved-no-problems: all checks pass and the folder is approved', async () => {
+    const page = await open({ dir: failingParts(0) });
+    await page.click('[data-testid=approve]');
+    await page.waitForSelector('[data-testid=approved-summary]');
+    await page.mouse.move(1000, 30);
+    expect(await page.locator('[data-testid=known-problem-marker]').count()).toBe(0);
+    await page.evaluate(() => { for (const el of document.querySelectorAll('[data-testid=approved-summary] p')) el.textContent = '2025-01-01T00:00:00.000Z. Time fixed for the screenshot.'; });
+    await expectScreenshot(page, 'approved-no-problems');
+    expect(page.errors).toEqual([]);
+  });
+
+  it('approved-known-problems: markers on the parts list and the composed preview panel', async () => {
+    const page = await open({ dir: failingParts(2) });
+    await page.locator('[data-testid=part-row][data-id=body]').click();
+    await page.waitForSelector('[data-testid=known-problem-row][data-part=body]');
+    await type(page, 'body', 'The film shows the body from the chest up.');
+    await type(page, 'mouth_keyed', 'The ticks sit under the line art.');
+    await page.click('[data-testid=approve]');
+    await page.click('[data-testid=confirm-approve]');
+    await page.waitForSelector('[data-testid=approved-summary]');
+    expect(await page.locator('[data-testid=part-row] [data-testid=known-problem-marker]').count()).toBe(2);
+    await page.mouse.move(1000, 30);
+    await page.evaluate(() => { for (const el of document.querySelectorAll('[data-testid=approved-summary] p.note')) el.textContent = '2025-01-01T00:00:00.000Z. Time fixed for the screenshot.'; });
+    await expectScreenshot(page, 'approved-known-problems');
+    expect(page.errors).toEqual([]);
   });
 });

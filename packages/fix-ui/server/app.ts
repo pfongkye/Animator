@@ -3,10 +3,14 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { approve, ApprovalError, clearApproved, currentFailures, readApproved } from './approval.js';
 import { checksText, checkWith, isPartId, listPartIds, readFolder } from './folder.js';
 import { ikiInstalled } from './iki.js';
 import { LayoutError, layoutPath, readLayout, writeLayout } from './layout.js';
 import { createPipeline } from './pipeline.js';
+import { finish, previewFix, previewRedraw, proposalsFor, ProposalError, type StoredPreview } from './proposals.js';
+import { GeminiRedraw } from './redraw-gemini.js';
+import { StubRedraw, type Redraw } from './redraw.js';
 import { applyEdits, boxesOf, continueSheet, EditError, openSheet, type Edit, type Flags, type SheetSession } from './sheet.js';
 
 export const PORT = 5174;
@@ -28,6 +32,12 @@ export interface AppOptions {
   dir?: string;
   /** Sheet to open at start. Set by `fix-ui --sheet <image> <out-dir>`, with dir as out-dir. */
   sheetPath?: string;
+  /** Redraw used by AI-guided mode. Default: StubRedraw when `offline` is set or GEMINI_API_KEY is unset, else GeminiRedraw. */
+  redraw?: Redraw;
+  /** Use StubRedraw (recorded drawings, no network). Set by `fix-ui --offline`. */
+  offline?: boolean;
+  /** Reference image that a redraw attaches. Default: reference.png or reference.jpg in the parts folder, else the sheet, else the part itself. */
+  reference?: string;
 }
 
 class HttpError extends Error {
@@ -109,9 +119,31 @@ export function createApp(options: AppOptions): http.Server {
       .then((s) => { session = s; })
       .catch((e) => { initError = (e as Error).message; });
   }
+  const redraw: Redraw = options.redraw ?? (options.offline || !process.env.GEMINI_API_KEY ? new StubRedraw() : new GeminiRedraw());
+  const redrawName = options.redraw ? options.redraw.constructor.name : redraw instanceof StubRedraw ? 'StubRedraw' : 'GeminiRedraw';
+  /** Results of preview routes, written only by Accept. */
+  const previews = new Map<string, StoredPreview>();
+  const referenceFor = (d: string, id: string): string => {
+    const candidates = [options.reference, ...['reference.png', 'reference.jpg', 'reference.jpeg'].map((f) => path.join(d, f)), options.sheetPath, path.join(d, `${id}.png`)];
+    return candidates.find((f): f is string => !!f && fs.existsSync(f))!;
+  };
   const pipeline = createPipeline({ ikiRoot: options.ikiRoot ?? LAB_DIR });
   const needDir = (): string => { if (!dir) throw new HttpError(409, 'no parts folder'); return dir; };
   const need = () => { if (!session) throw new HttpError(409, 'no sheet is open'); return session; };
+
+  /** The save path of the editor and of Accept. Checks first: nothing is written when the folder cannot be read or checked. */
+  async function writePart(id: string, png: Buffer, image: { rgba: Uint8Array; width: number; height: number }) {
+    const { checks, parts } = await checkWith(dir!, id, image);
+    const file = path.join(dir!, `${id}.png`);
+    try { fs.copyFileSync(file, path.join(dir!, `${id}.orig.png`), fs.constants.COPYFILE_EXCL); } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+    }
+    fs.writeFileSync(`${file}.tmp`, png);
+    fs.renameSync(`${file}.tmp`, file);
+    fs.writeFileSync(path.join(dir!, 'checks.json'), checksText(checks));
+    clearApproved(dir!); // an edit voids the approval and its waivers
+    return { dir, parts, pipeline: await pipeline.run(dir!) };
+  }
 
   async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
     const route = `${req.method} ${url.pathname}`;
@@ -122,6 +154,7 @@ export function createApp(options: AppOptions): http.Server {
         view: session && !partsReady ? 'sheet' : partsReady ? 'parts' : 'empty',
         hasSheet: !!session,
         needsOutDir: !options.sheetPath,
+        redraw: redrawName,
         flags: session?.flags ?? parseFlags({}),
         ...(initError ? { error: initError } : {}),
       }));
@@ -156,16 +189,53 @@ export function createApp(options: AppOptions): http.Server {
       const id = partId(save[1]);
       const body = await readJson(req);
       const { png, image } = await decodeSave(body.data);
-      // Check first. Nothing is written when the folder cannot be read or checked.
-      const { checks, parts } = await checkWith(dir!, id, image);
-      const file = path.join(dir!, `${id}.png`);
-      try { fs.copyFileSync(file, path.join(dir!, `${id}.orig.png`), fs.constants.COPYFILE_EXCL); } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      return send(res, 200, JSON.stringify(await writePart(id, png, image)));
+    }
+    if (route === 'GET /api/proposals') {
+      const id = partId(url.searchParams.get('part') ?? '');
+      const part = (await readFolder(dir!)).find((p) => p.id === id);
+      if (!part) throw new HttpError(404, 'no such part');
+      return send(res, 200, JSON.stringify({ part: id, label: part.label, redraw: redrawName, proposals: proposalsFor(part) }));
+    }
+    if (route === 'POST /api/proposal/preview') {
+      const body = await readJson(req);
+      const id = partId(String(body.part ?? ''));
+      const rule = String(body.rule ?? '');
+      const part = (await readFolder(dir!)).find((p) => p.id === id);
+      const proposal = part && proposalsFor(part).find((p) => p.rule === rule);
+      if (!part || !proposal) throw new HttpError(404, 'that part has no such failure');
+      try {
+        if (proposal.kind === 'pixel-fix') return send(res, 200, JSON.stringify(finish('pixel-fix', await previewFix(dir!, part, rule, body.params ?? {}), previews, id)));
+        if (proposal.kind === 'redraw') {
+          // The prompt of the client (maybe edited) is what reaches Redraw.redraw.
+          if (typeof body.prompt !== 'string' || !body.prompt.trim()) throw new HttpError(400, 'prompt must be a non-empty string');
+          return send(res, 200, JSON.stringify(finish('redraw', await previewRedraw(redraw, part, rule, body.prompt, referenceFor(dir!, id)), previews, id)));
+        }
+      } catch (e) {
+        if (e instanceof ProposalError) throw new HttpError(e.status, e.message);
+        throw e;
       }
-      fs.writeFileSync(`${file}.tmp`, png);
-      fs.renameSync(`${file}.tmp`, file);
-      fs.writeFileSync(path.join(dir!, 'checks.json'), checksText(checks));
-      return send(res, 200, JSON.stringify({ dir, parts, pipeline: await pipeline.run(dir!) }));
+      throw new HttpError(400, 'this failure has no proposal');
+    }
+    if (route === 'POST /api/proposal/accept') {
+      const body = await readJson(req);
+      const stored = previews.get(String(body.id ?? ''));
+      if (!stored) throw new HttpError(404, 'no such preview, run the preview again');
+      const out = await writePart(partId(stored.part), stored.png, stored.image);
+      previews.delete(String(body.id));
+      return send(res, 200, JSON.stringify(out));
+    }
+    if (route === 'GET /api/approval') {
+      const d = needDir();
+      return send(res, 200, JSON.stringify({ approved: readApproved(d), failures: await currentFailures(d) }));
+    }
+    if (route === 'POST /api/approve') {
+      const d = needDir();
+      const body = await readJson(req);
+      try { return send(res, 200, JSON.stringify({ approved: await approve(d, body.reasons) })); } catch (e) {
+        if (e instanceof ApprovalError) throw new HttpError(400, e.message);
+        throw e;
+      }
     }
     if (route === 'GET /api/layout') {
       const file = layoutPath(needDir());
@@ -185,6 +255,7 @@ export function createApp(options: AppOptions): http.Server {
         if (e instanceof LayoutError) throw new HttpError(400, e.message);
         throw e;
       }
+      clearApproved(d); // approved.json holds the sha256 of layout.json
       return send(res, 200, JSON.stringify({ ...l, file: path.relative(d, file), pipeline: await pipeline.run(d) }));
     }
     if (route === 'GET /api/pipeline') return send(res, 200, JSON.stringify({ iki: { installed: ikiInstalled(options.ikiRoot ?? LAB_DIR) }, last: pipeline.last() ?? null }));
@@ -246,6 +317,7 @@ export function createApp(options: AppOptions): http.Server {
         if (e instanceof EditError) throw new HttpError(400, e.message);
         throw e;
       }
+      clearApproved(out); // new parts void an old approval
       dir = out;
       partsReady = true;
       return send(res, 200, JSON.stringify({ dir, parts: await readFolder(dir) }));
