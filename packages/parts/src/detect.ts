@@ -1,7 +1,8 @@
 import sharp from 'sharp';
 import type { Label } from '../labels.js';
 import { classify, type Features } from './classify.js';
-import { EDGE_BAND, CROP_PAD, scaled, trimFlicks, dropSpecks, cleanInterior, trimAndPad, type Canvas } from './mouth-fixes.js';
+import { EDGE_BAND, CROP_PAD, scaled, cleanInterior, trimAndPad, type Canvas } from './mouth-fixes.js';
+import { trimFlicksKeepingOutline } from './fix.js';
 import type { DetectOptions, DetectResult, DetectedPart, ImageInput, PartCrop, RawImage } from './types.js';
 
 // Alpha ramp from distance to the background color. JPEG noise sits below LO, real art above HI.
@@ -220,10 +221,7 @@ export async function detectPartsWithCrops(input: ImageInput, options: DetectOpt
       rgba[o + 3] = Math.round(a * 255);
     }
     const canvas: Canvas = { rgba, w, h, x0: cx0, y0: cy0 };
-    if (label === 'mouth_keyed' && options.trimMouthFlicks) {
-      trimFlicks(canvas, k);
-      dropSpecks(canvas, Math.max(1, Math.round(15 * k * k)));
-    }
+    if (label === 'mouth_keyed' && options.trimMouthFlicks) trimFlicksKeepingOutline(canvas, k);
 
     let cut: Canvas = canvas;
     if (label === 'mouth_interior' && options.cleanMouthInterior) cut = cleanInterior(canvas, k);

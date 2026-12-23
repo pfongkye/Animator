@@ -18,6 +18,22 @@ export const FIX_TABLE: Partial<Record<RuleCode, { label: CheckablePart['label']
 /** mouth_keyed: opaque pieces under this many px left after trimming flicks are dropped. Same as `parts detect`. */
 export const FLICK_SPECK_PX = 15;
 
+/**
+ * Trims the corner flicks of mouth_keyed and drops the cut-off specks, unless that opens the outline: the trim cuts
+ * fixed strips at both ends, and on a mouth with round corners and no flicks (sheet 2) those strips are the outline.
+ * Then `p` is left unchanged and the result is false.
+ */
+export function trimFlicksKeepingOutline(p: Canvas, scale: number, rules: Rules = DEFAULT_RULES): boolean {
+  const leaked = (c: Canvas) => measureRule({ id: 'mouth_keyed', label: 'mouth_keyed', rgba: c.rgba, width: c.w, height: c.h }, 'outline-closed', rules);
+  const before = leaked(p);
+  const trial: Canvas = { ...p, rgba: Uint8Array.from(p.rgba) };
+  trimFlicks(trial, scale);
+  dropSpecks(trial, Math.max(1, Math.round(FLICK_SPECK_PX * scale * scale)));
+  if (leaked(trial) > before) return false;
+  p.rgba.set(trial.rgba);
+  return true;
+}
+
 export interface FixEntry {
   id: string;
   fix: FixName;
@@ -47,8 +63,7 @@ export function fixPart(part: CheckablePart, failures: Failure[], rules: Rules =
     if (!entry || entry.label !== part.label) continue;
     let canvas: Canvas = { rgba: new Uint8Array(image.rgba), w: image.width, h: image.height, x0: dx, y0: dy };
     if (entry.fix === 'trim-mouth-flicks') {
-      trimFlicks(canvas, scale);
-      dropSpecks(canvas, Math.max(1, Math.round(FLICK_SPECK_PX * scale * scale)));
+      if (!trimFlicksKeepingOutline(canvas, scale, rules)) continue;
     } else {
       canvas = cleanInterior(canvas, scale);
     }
