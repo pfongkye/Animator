@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { computeLayout, neckTop, NECK_OVERLAP, HAIR_FRONT_HEAD_RATIO, HAIR_FRONT_OVERLAP, HEAD_TO_BODY_RATIO, MOUTH_WIDTH_SCALE, readPartSizes, type Landmarks, type PartSizes } from '../src/place.js';
+import { computeLayout, neckTop, NECK_OVERLAP, NECK_SIDE_OVERLAP, HAIR_FRONT_HEAD_RATIO, HAIR_FRONT_OVERLAP, HEAD_TO_BODY_RATIO, MOUTH_WIDTH_SCALE, readPartSizes, type Landmarks, type PartSizes } from '../src/place.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const FOX = path.join(ROOT, 'lab/chars');
@@ -142,15 +142,56 @@ describe('computeLayout on the fox', () => {
   });
 
   it('neckTop: the neck starts NECK_OVERLAP above the placed chin, never above neckTopY', () => {
-    const { layout } = computeLayout(sizes, landmarks);
+    // Without a body top span only the chin rule applies.
+    const chinOnly = { ...sizes, body: { width: sizes.body!.width, height: sizes.body!.height } };
+    const { layout } = computeLayout(chinOnly, landmarks);
     const faceH = (layout.face.w * sizes.face!.height) / sizes.face!.width;
     const chin = layout.face.cy + faceH / 2;
     expect(chin).toBeGreaterThan(755 + NECK_OVERLAP);
-    expect(neckTop(layout, sizes, landmarks)).toBeCloseTo(chin - NECK_OVERLAP, 5);
-    const shortFace = { ...sizes, face: { ...sizes.face!, width: 1000, height: 500 } };
+    expect(neckTop(layout, chinOnly, landmarks)).toBeCloseTo(chin - NECK_OVERLAP, 5);
+    const shortFace = { ...chinOnly, face: { ...sizes.face!, width: 1000, height: 500 } };
     const short = computeLayout(shortFace, landmarks).layout;
     expect(neckTop(short, shortFace, landmarks)).toBe(755);
     expect(neckTop({}, sizes, landmarks)).toBe(755);
+  });
+
+  it('neckTop: a wide flat body top starts NECK_SIDE_OVERLAP above the highest face bottom over its span', () => {
+    // Face bottom as a V: the centre column ends at the bottom row, the edges 1/4 of the height higher.
+    const fw = sizes.face!.width;
+    const bottomRows = Array.from({ length: fw }, (_, x) => 1 - 0.25 * Math.abs(x - fw / 2) / (fw / 2));
+    const withV = { ...sizes, face: { ...sizes.face!, bottomRows } };
+    const narrow = { ...withV, body: { ...sizes.body!, topSpan: [0.49, 0.51] as [number, number] } };
+    const wide = { ...withV, body: { ...sizes.body!, topSpan: [0.2, 0.8] as [number, number] } };
+    const l = computeLayout(wide, landmarks).layout;
+    const faceH = (l.face.w * sizes.face!.height) / fw;
+    const faceTop = l.face.cy - faceH / 2;
+    const bodyX = (f: number) => l.body.cx - l.body.w / 2 + f * l.body.w;
+    const bottomAt = (X: number) => faceTop + bottomRows[Math.floor(((X - (l.face.cx - l.face.w / 2)) * fw) / l.face.w)] * faceH;
+    const highest = Math.min(bottomAt(Math.ceil(bodyX(0.2))), bottomAt(Math.floor(bodyX(0.8)) - 1));
+    expect(neckTop(l, wide, landmarks)).toBeCloseTo(Math.max(755, highest - NECK_SIDE_OVERLAP), 0);
+    const ln = computeLayout(narrow, landmarks).layout;
+    const chinN = ln.face.cy + (ln.face.w * sizes.face!.height) / fw / 2;
+    expect(neckTop(ln, narrow, landmarks)).toBeCloseTo(chinN - NECK_OVERLAP, 5);
+  });
+
+  it('readPartSizes measures the face bottom per column and the body top span', async () => {
+    const s = await readPartSizes(path.join(FOX, 'fox-parts-v3/parts'));
+    expect(s.face!.bottomRows).toHaveLength(s.face!.width);
+    expect(Math.max(...s.face!.bottomRows!)).toBeLessThanOrEqual(1);
+    const [a, b] = s.body!.topSpan!;
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(b).toBeLessThanOrEqual(1);
+    expect(b).toBeGreaterThan(a);
+  });
+
+  it('no neck-line warning for a body cut to span the neck line to the canvas bottom', () => {
+    const top = neckTop(computeLayout(sizes, landmarks).layout, sizes, landmarks)!;
+    expect(Number.isInteger(top)).toBe(false);
+    const w = Math.round(636 / HEAD_TO_BODY_RATIO);
+    // the source rows animate keeps: round(space * srcW / placedW), as in packages/animate/src/body.ts
+    const srcW = 611, srcH = Math.round(((CANVAS.height - top) * srcW) / w);
+    const { warnings } = computeLayout({ ...sizes, body: { width: srcW, height: srcH } }, landmarks);
+    expect(warnings.filter((x) => x.role === 'body')).toEqual([]);
   });
 
   it('criterion 4: a full body keeps its height and starts at neckTopY', () => {
