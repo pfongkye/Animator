@@ -20,6 +20,11 @@ export const HAIR_FRONT_HEAD_RATIO = 0.2;
 export const HAIR_FRONT_OVERLAP = 4;
 /** Iki canvas, in px. */
 export const CANVAS = { width: 1100, height: 1100 } as const;
+/**
+ * Rows the body top sits above the placed chin. From the fox reference: skull bottom y 785, neckTopY 755.
+ * A face part taller than the reference skull ends lower, and a body top at neckTopY would then hide the neck behind it.
+ */
+export const NECK_OVERLAP = 30;
 
 type Pt = [number, number];
 type Box = [number, number, number, number];
@@ -194,7 +199,8 @@ export function computeLayout(parts: PartSizes, landmarks: Landmarks, options: P
     if (options.fullBody) put('body', 'body', cx, landmarks.neckTopY + h / 2, w);
     else {
       put('body', 'body', cx, Math.ceil(canvas.height - h / 2), w);
-      if (canvas.height - h > landmarks.neckTopY) warn('body', `body is ${h} px tall: its top (y ${canvas.height - h}) is below neckTopY ${landmarks.neckTopY}`);
+      const top = neckTop(layout, parts, landmarks)!;
+      if (canvas.height - h > top) warn('body', `body is ${h} px tall: its top (y ${canvas.height - h}) is below the neck line y ${Math.round(top)}`);
     }
   }
   return { layout, warnings };
@@ -262,6 +268,15 @@ export async function readPartSizes(dir: string): Promise<PartSizes> {
     if (stem === 'mouth_keyed') sizes[stem].lineY = await lipLine(path.join(dir, f));
   }
   return sizes;
+}
+
+/** Where the body top goes: NECK_OVERLAP above the bottom of the placed face, but never above neckTopY. */
+export function neckTop(layout: Record<string, LayoutEntry>, parts: PartSizes, landmarks: Landmarks): number | undefined {
+  if (landmarks.neckTopY === undefined) return undefined;
+  const face = layout.face, size = parts.face;
+  if (!face || !size) return landmarks.neckTopY;
+  const chin = face.cy + (face.w * size.height) / size.width / 2;
+  return Math.max(landmarks.neckTopY, chin - NECK_OVERLAP);
 }
 
 /** Reads the landmarks file, computes the layout, writes `{ layout, warnings }` to `outFile`. */

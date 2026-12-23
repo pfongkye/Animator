@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import {
-  detectPartsWithCrops, writeResult, fixDir, checkDir, placeDir, fixChinDir, fixTeethDir, fixTuftDir, checkComposedDir, checkChinVDir,
+  detectPartsWithCrops, writeResult, fixDir, checkDir, placeDir, computeLayout, readPartSizes, neckTop, CANVAS, type Landmarks, fixChinDir, fixTeethDir, fixTuftDir, checkComposedDir, checkChinVDir,
 } from '../../parts/src/index.js';
 import { UsageError, cleanLine, workName, type Options } from './args.js';
 import { cutBodyFile } from './body.js';
@@ -140,9 +140,15 @@ export async function animate(opts: Options, log: Log = (l) => console.log(l)): 
 
     const layoutFile = path.join(work, 'layout.json');
     await step('limit body height', async () => {
-      const cut = await cutBodyFile(path.join(dirs.parts, 'body.png'));
+      // The body width and the neck line depend on the face, so place once to read them.
+      const sizes = await readPartSizes(dirs.parts);
+      const lm = JSON.parse(fs.readFileSync(landmarks, 'utf8')) as Landmarks;
+      const { layout } = computeLayout(sizes, lm, { hairBack: true });
+      const top = neckTop(layout, sizes, lm);
+      if (!layout.body || top === undefined) return { note: 'body kept, no body placement' };
+      const cut = await cutBodyFile(path.join(dirs.parts, 'body.png'), layout.body.w, CANVAS.height - top);
       if (!cut) return { note: 'body kept' };
-      problems.push({ source: 'placement', part: 'body', message: `body cut from ${cut.from.join('x')} to ${cut.to.join('x')} px: it was taller than the rig accepts` });
+      problems.push({ source: 'placement', part: 'body', message: `body cut from ${cut.from.join('x')} to ${cut.to.join('x')} px: it spans the neck line (y ${Math.round(top)}) to the canvas bottom` });
       return { note: `${cut.from.join('x')} to ${cut.to.join('x')}` };
     });
     await step('place parts', async () => {

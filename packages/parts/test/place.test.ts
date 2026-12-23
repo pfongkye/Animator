@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { computeLayout, HAIR_FRONT_HEAD_RATIO, HAIR_FRONT_OVERLAP, HEAD_TO_BODY_RATIO, MOUTH_WIDTH_SCALE, readPartSizes, type Landmarks, type PartSizes } from '../src/place.js';
+import { computeLayout, neckTop, NECK_OVERLAP, HAIR_FRONT_HEAD_RATIO, HAIR_FRONT_OVERLAP, HEAD_TO_BODY_RATIO, MOUTH_WIDTH_SCALE, readPartSizes, type Landmarks, type PartSizes } from '../src/place.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const FOX = path.join(ROOT, 'lab/chars');
@@ -139,6 +139,18 @@ describe('computeLayout on the fox', () => {
     expect(l.body.w).toBe(909);
     expect(l.body.w).toBe(Math.round(636 / HEAD_TO_BODY_RATIO));
     expect(Math.abs(l.face.w / l.body.w - 0.7)).toBeLessThanOrEqual(0.01);
+  });
+
+  it('neckTop: the neck starts NECK_OVERLAP above the placed chin, never above neckTopY', () => {
+    const { layout } = computeLayout(sizes, landmarks);
+    const faceH = (layout.face.w * sizes.face!.height) / sizes.face!.width;
+    const chin = layout.face.cy + faceH / 2;
+    expect(chin).toBeGreaterThan(755 + NECK_OVERLAP);
+    expect(neckTop(layout, sizes, landmarks)).toBeCloseTo(chin - NECK_OVERLAP, 5);
+    const shortFace = { ...sizes, face: { ...sizes.face!, width: 1000, height: 500 } };
+    const short = computeLayout(shortFace, landmarks).layout;
+    expect(neckTop(short, shortFace, landmarks)).toBe(755);
+    expect(neckTop({}, sizes, landmarks)).toBe(755);
   });
 
   it('criterion 4: a full body keeps its height and starts at neckTopY', () => {
