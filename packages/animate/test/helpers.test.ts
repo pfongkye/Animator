@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { bodyCutHeight, cutBodyFile } from '../src/body.js';
+import { bodyCutHeight, cutBodyFile, trimNeckStubFile } from '../src/body.js';
 import { clipSeconds, invalidLine, parseDuration, rigLayers } from '../src/helpers.js';
 import { prerequisites } from '../src/pipeline.js';
 
@@ -33,6 +33,34 @@ describe('ffmpeg and Iki text', () => {
   it('finds the first INVALID line', () => {
     expect(invalidLine('ok\nINVALID: mouth open\nINVALID: other')).toBe('INVALID: mouth open');
     expect(invalidLine('fine')).toBeUndefined();
+  });
+});
+
+describe('neck stub trim', () => {
+  /** 100 px wide: a 20 px wide neck stub `stub` rows tall, then 50 rows of full-width shoulders. */
+  const body = async (file: string, stub: number) => {
+    const W = 100, H = stub + 50, rgba = Buffer.alloc(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (y >= stub || (x >= 40 && x < 60)) rgba.set([240, 100, 30, 255], (y * W + x) * 4);
+    await sharp(rgba, { raw: { width: W, height: H, channels: 4 } }).png().toFile(file);
+  };
+  it('cuts the top of a neck stub longer than the limit, at the placed width', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stub-'));
+    const f = path.join(dir, 'body.png');
+    await body(f, 80);
+    // placed at 200 px wide, so 1 source row is 2 canvas px: a 40 px limit keeps 20 stub rows
+    expect(await trimNeckStubFile(f, 200, 40)).toEqual({ from: [100, 130], to: [100, 70] });
+    expect((await sharp(f).metadata()).height).toBe(70);
+    expect(await trimNeckStubFile(f, 200, 40)).toBeUndefined();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  it('leaves a short neck stub alone', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stub-'));
+    const f = path.join(dir, 'body.png');
+    await body(f, 15);
+    const before = fs.readFileSync(f);
+    expect(await trimNeckStubFile(f, 200, 40)).toBeUndefined();
+    expect(fs.readFileSync(f).equals(before)).toBe(true);
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 });
 

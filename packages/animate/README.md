@@ -35,7 +35,7 @@ With `--parts`, steps 1 to 3 become: read the approved parts (hash check, then `
 1. `parts detect` with `--trim-mouth-flicks` and `--clean-mouth-interior`. Stops if the sheet lacks one of face, eyewhite, iris, brow, nose, mouth_keyed, mouth_interior, body.
 2. With `--mouth-sheet`: detect and fix that image, copy its `mouth_keyed.png`.
 3. `parts fix` (checks, fixes, despill). Failing rules go to the report. They do not stop the run.
-4. Cut the body from the bottom so that, at its placed width, it spans the neck line to the canvas bottom. The neck line is `neckTop` of `packages/parts`: 30 px above the placed chin, never above `neckTopY`. A taller body would hide the neck behind the face, and the rig rejects tall bodies. The report says so.
+4. A neck stub longer than 140 canvas px (top rows narrower than 0.6 of the widest row) is cut from the top, so the shoulders stay on screen. Then cut the body from the bottom so that, at its placed width, it spans the neck line to the canvas bottom. The neck line is `neckTop` of `packages/parts`: 30 px above the placed chin, never above `neckTopY`. A taller body would hide the neck behind the face, and the rig rejects tall bodies. The report says so.
 5. `parts place --hair-back` with the landmarks. A sheet with no `hair_front` gets an empty one (two alpha-1 pixels), so nothing is drawn.
 6. `parts fix-chin`, `fix-teeth`, `fix-lower-lip`, `fix-tuft` (the tuft is skipped without `hair_front`).
 7. Iki `compose_layers_from_parts`, `measure_layers`, `parts check-composed` (lip ticks, chin V). Warnings go to the report.
