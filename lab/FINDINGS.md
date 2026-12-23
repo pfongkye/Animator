@@ -436,3 +436,14 @@ Fix (chosen): draw the tuft behind the face. Iki accepts an optional `hair_back`
 - Audio sync by ear.
 - The 6.2 s close-up.
 - A different Gemini face plate.
+
+## Round 9: lip ticks on a resized keyed mouth (fix-ui parts of sheet 1)
+
+Inputs: `assets/image_2d6cf6ec.jpg` cut, fixed and approved in the fix UI; `mouth_keyed.png` 251x162 placed at mouth_inner w 218. `@ikijs/mcp` 0.41.0.
+
+- Symptom: `lip-ticks` 5 % (11 of the lip line columns), dark vertical spikes along the lip line in every frame. Width sweep: w 150 0 %, 170 1.8 %, 190 3.7 %, 200 4.5 %, 218 5 %, 240 4.2 %.
+- Every tick column (457, 458, 465, 483, 489, 491, 497, 602, 614, 633, 635) is a column where `lip_lower.png` has a thin dark sliver.
+- Cause: `splitLipSet` keeps up to 3 x stroke dark rows under the opening as outline and stops at the first pixel with luma 150 or more. In the frame Iki splits (the keyed mouth resized to w 218, green un-mixed), the pixel right under the opening is light and partly transparent (alpha 129-193, luma 150-164) in the side columns. The band ends at once, that pixel becomes the skin row, and the dark outline below it is copied to `lip_lower`. The closed-mouth warp moves `lip_lower` up and stretches it into the spikes.
+- Tried and dropped: removing the detached lower-lip crescent (still 5 %), filling the gap to it (5 %), snapping the green fringe to #00FF00 (Iki: "green outside the opening"), painting the fringe with the outline colour (7.8 %). Iki resizes and keys after us, so it rebuilds the fringe.
+- Fix: `lab/lib/patch-iki.mjs` (run by `setup.sh`). A partly transparent pixel continues the band. After it: `lip-ticks` 0 % on the approved parts and on sheet 1 through `packages/animate`. The patch is pinned to 0.41.0 and refuses another version.
+- Still reported: `mouth_inner: 14% of the opening is transparent`, and with the patch `lip_lower: green left` (no green seen in the 0.2, 0.9 and 1.6 s crops). The detached beige crescent under the mouth still shows.
