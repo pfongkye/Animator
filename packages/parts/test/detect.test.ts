@@ -5,6 +5,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { LABELS, resolveLabel } from '../labels.js';
+import { checkPart } from '../src/checks.js';
 import { detectParts, detectPartsWithCrops, estimateBackground } from '../src/detect.js';
 import type { BBox, RawImage } from '../src/types.js';
 
@@ -95,6 +96,26 @@ describe('hand-cut parts', () => {
     expect(resolveLabel('eye')).toBe('eyewhite');
     expect(resolveLabel('tail')).toBe('unknown');
     expect(LABELS).toContain('mouth_interior');
+  });
+});
+
+describe('trim mouth flicks keeps the outline closed', () => {
+  const mouthOf = async (sheet: string, trimMouthFlicks: boolean) => {
+    const r = await detectPartsWithCrops(sheet, { trimMouthFlicks });
+    const crop = r.crops.find((c) => c.id === 'mouth_keyed')!;
+    return { crop, check: checkPart({ id: crop.id, label: 'mouth_keyed', rgba: crop.rgba, width: crop.width, height: crop.height }) };
+  };
+  it('sheet 2 has round corners and no flicks: the trim would open the outline, so the crop is left untrimmed', async () => {
+    const trimmed = await mouthOf(SHEET2, true);
+    const plain = await mouthOf(SHEET2, false);
+    expect(trimmed.check.failures.map((f) => f.rule)).not.toContain('outline-closed');
+    expect(Buffer.from(trimmed.crop.rgba).equals(Buffer.from(plain.crop.rgba))).toBe(true);
+  });
+  it('sheet 1 still has its flicks trimmed', async () => {
+    const trimmed = await mouthOf(SHEET1, true);
+    const plain = await mouthOf(SHEET1, false);
+    expect(Buffer.from(trimmed.crop.rgba).equals(Buffer.from(plain.crop.rgba))).toBe(false);
+    expect(trimmed.check.failures.map((f) => f.rule)).not.toContain('mouth-corners');
   });
 });
 

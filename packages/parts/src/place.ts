@@ -25,6 +25,8 @@ export const CANVAS = { width: 1100, height: 1100 } as const;
  * A face part taller than the reference skull ends lower, and a body top at neckTopY would then hide the neck behind it.
  */
 export const NECK_OVERLAP = 30;
+/** Rows a body top wider than the chin sits above the face bottom at the edges of that top. Chosen: 4, past the face outline's anti-aliased rows. */
+export const NECK_SIDE_OVERLAP = 4;
 
 type Pt = [number, number];
 type Box = [number, number, number, number];
@@ -50,6 +52,10 @@ export interface PartSize {
   crownY?: number;
   /** hair_front only: row after the last opaque row (alpha above 8) in the centre column, as a fraction of height. This is where the tuft meets the head. */
   baseY?: number;
+  /** face only: per column, the row after the last pixel with alpha 128 or more, as a fraction of height; -1 for an empty column. */
+  bottomRows?: number[];
+  /** body only: first and last-plus-one column of the first row with alpha 128 or more, as fractions of width. */
+  topSpan?: [number, number];
 }
 /** Part sizes keyed by file name stem: face, eyewhite, iris, brow, nose, mouth_keyed, hair_front, body. */
 export type PartSizes = Record<string, PartSize | undefined>;
@@ -200,7 +206,8 @@ export function computeLayout(parts: PartSizes, landmarks: Landmarks, options: P
     else {
       put('body', 'body', cx, Math.ceil(canvas.height - h / 2), w);
       const top = neckTop(layout, parts, landmarks)!;
-      if (canvas.height - h > top) warn('body', `body is ${h} px tall: its top (y ${canvas.height - h}) is below the neck line y ${Math.round(top)}`);
+      // h is rounded, so a body cut to start exactly at the neck line can land up to a pixel under it.
+      if (canvas.height - h > Math.round(top) + 1) warn('body', `body is ${h} px tall: its top (y ${canvas.height - h}) is below the neck line y ${Math.round(top)}`);
     }
   }
   return { layout, warnings };
@@ -266,6 +273,24 @@ export async function readPartSizes(dir: string): Promise<PartSizes> {
       if (span && stem === 'hair_front') sizes[stem].baseY = span.end;
     }
     if (stem === 'mouth_keyed') sizes[stem].lineY = await lipLine(path.join(dir, f));
+    if (stem === 'face' || stem === 'body') {
+      const size = sizes[stem];
+      const { data, info } = await sharp(path.join(dir, f)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const { width: W, height: H, channels: C } = info;
+      const opaque = (x: number, y: number) => data[(y * W + x) * C + C - 1] >= 128;
+      if (stem === 'face') {
+        size.bottomRows = Array.from({ length: W }, (_, x) => {
+          for (let y = H - 1; y >= 0; y--) if (opaque(x, y)) return (y + 1) / H;
+          return -1;
+        });
+      } else {
+        for (let y = 0; y < H && !size.topSpan; y++) {
+          let a = -1, b = -1;
+          for (let x = 0; x < W; x++) if (opaque(x, y)) { if (a < 0) a = x; b = x; }
+          if (a >= 0) size.topSpan = [a / W, (b + 1) / W];
+        }
+      }
+    }
   }
   return sizes;
 }
@@ -275,8 +300,23 @@ export function neckTop(layout: Record<string, LayoutEntry>, parts: PartSizes, l
   if (landmarks.neckTopY === undefined) return undefined;
   const face = layout.face, size = parts.face;
   if (!face || !size) return landmarks.neckTopY;
-  const chin = face.cy + (face.w * size.height) / size.width / 2;
-  return Math.max(landmarks.neckTopY, chin - NECK_OVERLAP);
+  const faceH = (face.w * size.height) / size.width;
+  const chin = face.cy + faceH / 2;
+  let top = chin - NECK_OVERLAP;
+  // A flat body top wider than the chin shows beside it unless it starts above the face bottom over its whole span.
+  const body = layout.body, span = parts.body?.topSpan, rows = size.bottomRows;
+  if (body && span && rows) {
+    const faceX0 = face.cx - face.w / 2, faceTop = face.cy - faceH / 2;
+    const bodyX0 = body.cx - body.w / 2;
+    let highest = Infinity;
+    for (let X = Math.ceil(bodyX0 + span[0] * body.w); X < bodyX0 + span[1] * body.w; X++) {
+      const fx = Math.floor(((X - faceX0) * size.width) / face.w);
+      const end = fx >= 0 && fx < rows.length ? rows[fx] : -1;
+      if (end > 0) highest = Math.min(highest, faceTop + end * faceH);
+    }
+    if (highest < Infinity) top = Math.min(top, highest - NECK_SIDE_OVERLAP);
+  }
+  return Math.max(landmarks.neckTopY, top);
 }
 
 /** Reads the landmarks file, computes the layout, writes `{ layout, warnings }` to `outFile`. */

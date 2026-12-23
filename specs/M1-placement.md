@@ -98,7 +98,7 @@ Proportions for the bust rig are the waist-up values above. The full-body propor
 
 ## Neck line (added after M1)
 
-The face part includes the ears, so at the skull width it can end below the skull bottom (fox sheet 1: chin at y 860, skull bottom 785). A body top at `neckTopY` then sits behind the face and no neck shows. `neckTop` puts the neck line `NECK_OVERLAP` (30 px, chosen: skull bottom 785 minus `neckTopY` 755 in the reference) above the placed chin, and never above `neckTopY`. `packages/animate` cuts a taller waist-up body so it spans the neck line to the canvas bottom. Criterion 4 still holds for `parts place` itself. The animate output can have its body top below `neckTopY`, by design.
+The face part includes the ears, so at the skull width it can end below the skull bottom (fox sheet 1: chin at y 860, skull bottom 785). A body top at `neckTopY` then sits behind the face and no neck shows. `neckTop` puts the neck line `NECK_OVERLAP` (30 px, chosen: skull bottom 785 minus `neckTopY` 755 in the reference) above the placed chin, and never above `neckTopY`. A body whose top row is wider than the chin (sheet 2: canvas x 371 to 729) would show its flat top beside the chin, where the face ends higher (y 797 at x 371). Then the neck line is also at most `NECK_SIDE_OVERLAP` (4 px, chosen) above the highest face bottom over the columns of the body's top row: y 793 on sheet 2, 799 on sheet 1. `packages/animate` cuts a taller waist-up body so it spans the neck line to the canvas bottom. Criterion 4 still holds for `parts place` itself. The animate output can have its body top below `neckTopY`, by design.
 
 ## Open question
 
