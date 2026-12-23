@@ -14,7 +14,14 @@ describe('parseArgs', () => {
   it('takes a value that starts with dashes as the value of the option', () => {
     expect(parseArgs(['a.png', '--line', '--help me']).line).toBe('--help me');
   });
+  it('takes a parts folder instead of a sheet, with out named after the folder', () => {
+    const o = parseArgs(['--parts', 'work/fox-out/']);
+    expect(o).toMatchObject({ parts: 'work/fox-out/', out: 'fox-out.mp4', report: 'fox-out.report.md' });
+    expect(o.sheet).toBeUndefined();
+  });
   it.each([
+    [['a.png', '--parts', 'dir'], 'a sheet or --parts, not both'],
+    [['--parts', 'dir', '--mouth-sheet', 'm.png'], '--mouth-sheet needs a sheet'],
     [[], 'exactly one sheet'],
     [['a.png', 'b.png'], 'exactly one sheet'],
     [['a.png', '--nope', 'x'], 'unknown option --nope'],

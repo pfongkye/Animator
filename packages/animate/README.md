@@ -21,11 +21,14 @@ Writes `fox.mp4` and `fox.report.md` and `fox.report.json` (same name as `--out`
 | `--voice <name>` | Kokoro voice. | `af_heart` |
 | `--landmarks <file>` | Landmarks for placement. | `lab/chars/fox/landmarks.json` |
 | `--mouth-sheet <image>` | Take `mouth_keyed` from this image (for example `assets/image_44c08d26.png`) and keep the rest from the sheet. | none |
+| `--parts <folder>` | Use a parts folder approved in the fix UI instead of a sheet. Steps 1 to 3 are replaced by one step that copies the approved PNGs and checks them. Every PNG must match its sha256 in `approved.json`, and no other PNG may be there, so the video shows what was approved. The waivers come from that `approved.json`. Not with a sheet or `--mouth-sheet`. | none |
 | `--approved <approved.json>` | Output of the fix UI. Problems that match a `waived` entry (part and rule) are listed as waived. They are still in the report. | none |
 
 Exit codes: 0 video written (problems are in the report), 1 unexpected error, 2 usage error, 3 stopped before a video (report written).
 
 ## Steps
+
+With `--parts`, steps 1 to 3 become: read the approved parts (hash check, then `parts check`).
 
 1. `parts detect` with `--trim-mouth-flicks` and `--clean-mouth-interior`. Stops if the sheet lacks one of face, eyewhite, iris, brow, nose, mouth_keyed, mouth_interior, body.
 2. With `--mouth-sheet`: detect and fix that image, copy its `mouth_keyed.png`.
@@ -44,7 +47,8 @@ Work files go to `lab/.animate/<sheet name>/` (ignored by git, deleted at the st
 ## Limits
 
 - Only the fox has a landmarks file. Any other character is placed with the fox proportions until landmarks can be measured.
-- The body is not redrawn. `edge-touch` on the body (285 px on sheet 1, 606 px on sheet 2) is a known problem in every report.
+- With `--parts`, a `layout.json` edited in the fix UI is not used yet. The report says so, and the parts are placed from the landmarks.
+- With a sheet, the body is not redrawn. `edge-touch` on the body (285 px on sheet 1, 606 px on sheet 2) is a known problem in every report.
 
 ## Run it on GitHub
 

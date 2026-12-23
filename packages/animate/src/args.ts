@@ -8,7 +8,10 @@ export const DEFAULT_VOICE = 'af_heart';
 export const MAX_LINE_CHARS = 300;
 
 export interface Options {
-  sheet: string;
+  /** Sheet image. Absent when --parts is given. */
+  sheet?: string;
+  /** Parts folder approved in the fix UI, used instead of a sheet. */
+  parts?: string;
   /** Text given with --line. */
   line?: string;
   /** File given with --line-file. */
@@ -25,11 +28,11 @@ export interface Options {
 
 export class UsageError extends Error {}
 
-export const USAGE = `usage: animate <sheet.png|jpg> [--line <text> | --line-file <file>] [--out <video.mp4>] [--report <report.md>]
+export const USAGE = `usage: animate (<sheet.png|jpg> | --parts <approved parts folder>) [--line <text> | --line-file <file>] [--out <video.mp4>] [--report <report.md>]
                [--voice <name>] [--landmarks <landmarks.json>] [--mouth-sheet <image>] [--approved <approved.json>] [--lab <dir>]
 exit codes: 0 video written (known problems are in the report), 1 unexpected error, 2 usage error, 3 stopped before a video (report written)`;
 
-const VALUE_FLAGS = ['--line', '--line-file', '--out', '--report', '--voice', '--landmarks', '--mouth-sheet', '--approved', '--lab'] as const;
+const VALUE_FLAGS = ['--parts', '--line', '--line-file', '--out', '--report', '--voice', '--landmarks', '--mouth-sheet', '--approved', '--lab'] as const;
 
 /** Parses argv (without node and script). Throws UsageError. Does not touch the file system. */
 export function parseArgs(argv: string[]): Options {
@@ -49,16 +52,20 @@ export function parseArgs(argv: string[]): Options {
       values.set(name, value);
     } else positional.push(a);
   }
-  if (positional.length !== 1) throw new UsageError('give exactly one sheet');
+  const parts = values.get('--parts');
+  if (parts !== undefined && positional.length) throw new UsageError('give a sheet or --parts, not both');
+  if (parts === undefined && positional.length !== 1) throw new UsageError('give exactly one sheet, or --parts <folder>');
+  if (parts !== undefined && values.has('--mouth-sheet')) throw new UsageError('--mouth-sheet needs a sheet: with --parts, fix the mouth in the fix UI');
   if (values.has('--line') && values.has('--line-file')) throw new UsageError('give --line or --line-file, not both');
-  const sheet = positional[0];
-  const stem = path.basename(sheet, path.extname(sheet));
+  const sheet = positional[0] as string | undefined;
+  const stem = parts !== undefined ? path.basename(path.resolve(parts)) : path.basename(sheet!, path.extname(sheet!));
   const out = values.get('--out') ?? `${stem}.mp4`;
   if (!out.toLowerCase().endsWith('.mp4')) throw new UsageError('--out must end in .mp4');
   const voice = values.get('--voice') ?? DEFAULT_VOICE;
   if (!/^[a-z]{2}_[a-z]+$/.test(voice)) throw new UsageError(`--voice ${voice} is not a Kokoro voice name (for example af_heart)`);
   return {
     sheet,
+    parts,
     line: values.get('--line'),
     lineFile: values.get('--line-file'),
     out,
