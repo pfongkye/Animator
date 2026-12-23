@@ -12,5 +12,6 @@ export { computeLayout, neckTop, NECK_OVERLAP, placeDir, readPartSizes, HEAD_TO_
 export { checkComposedDir, checkChinVDir, measureLipTicks, type ComposedCheck, type ChinVCheck } from './composed.js';
 export { fillChinV, fixChinDir, countOrange } from './chin-fix.js';
 export { fixTeethDir } from './teeth-fix.js';
+export { fixLowerLipDir, joinLowerLip, muzzleColour } from './lip-fix.js';
 export { crownRows, fillTuftBase, fixTuftDir, tuftFloor, TUFT_OUTLINE_RADIUS, TUFT_SIDE_RUN } from './tuft-fix.js';
 export { limitTeeth, TEETH_MAX_HEIGHT } from './mouth-fixes.js';

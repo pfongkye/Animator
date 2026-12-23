@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import {
-  detectPartsWithCrops, writeResult, fixDir, checkDir, placeDir, computeLayout, readPartSizes, neckTop, CANVAS, type Landmarks, fixChinDir, fixTeethDir, fixTuftDir, checkComposedDir, checkChinVDir,
+  detectPartsWithCrops, writeResult, fixDir, checkDir, placeDir, computeLayout, readPartSizes, neckTop, CANVAS, type Landmarks, fixChinDir, fixTeethDir, fixLowerLipDir, fixTuftDir, checkComposedDir, checkChinVDir,
 } from '../../parts/src/index.js';
 import { UsageError, cleanLine, workName, type Options } from './args.js';
 import { cutBodyFile } from './body.js';
@@ -174,6 +174,7 @@ export async function animate(opts: Options, log: Log = (l) => console.log(l)): 
       };
       await attempt('chin', () => fixChinDir(dirs.parts, layoutFile));
       await attempt('teeth', () => fixTeethDir(dirs.parts));
+      await attempt('lower lip', () => fixLowerLipDir(dirs.parts));
       if (emptyHairFront) notes.push('tuft skipped, no hair_front');
       else await attempt('tuft', () => fixTuftDir(dirs.parts, layoutFile));
       return { note: notes.join(', ') };

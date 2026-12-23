@@ -35,7 +35,7 @@ With `--parts`, steps 1 to 3 become: read the approved parts (hash check, then `
 3. `parts fix` (checks, fixes, despill). Failing rules go to the report. They do not stop the run.
 4. Cut the body from the bottom so that, at its placed width, it spans the neck line to the canvas bottom. The neck line is `neckTop` of `packages/parts`: 30 px above the placed chin, never above `neckTopY`. A taller body would hide the neck behind the face, and the rig rejects tall bodies. The report says so.
 5. `parts place --hair-back` with the landmarks. A sheet with no `hair_front` gets an empty one (two alpha-1 pixels), so nothing is drawn.
-6. `parts fix-chin`, `fix-teeth`, `fix-tuft` (the tuft is skipped without `hair_front`).
+6. `parts fix-chin`, `fix-teeth`, `fix-lower-lip`, `fix-tuft` (the tuft is skipped without `hair_front`).
 7. Iki `compose_layers_from_parts`, `measure_layers`, `parts check-composed` (lip ticks, chin V). Warnings go to the report.
 8. Iki `auto_rig_from_layers` and `validate_iki`.
 9. Kokoro speaks the line, Rhubarb makes the mouth cues, `lab/spikes/iki/render-animate.mjs` renders 1280x720 at 30 fps. The clip is 0.5 s of lead, the voice, and 0.5 s of tail, rounded up to 0.1 s. The limit is 60 s.

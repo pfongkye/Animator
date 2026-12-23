@@ -132,6 +132,7 @@ Reads `lip_upper.png`, `preview.png` and `nose.png` (when present) from the outp
 ## Fix chin
 
 ```
+npx parts fix-lower-lip <parts-dir>   # joins a lower lip that floats under the mouth outline, painted the muzzle colour of face.png
 npx parts fix-chin <parts-dir> <layout.json>
 ```
 
