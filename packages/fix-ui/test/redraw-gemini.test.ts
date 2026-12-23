@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
-import { GEMINI_MODEL, GEMINI_URL, GeminiRedraw } from '../server/redraw-gemini.js';
-import { RECORDED_DIR, StubRedraw } from '../server/redraw.js';
+import { GEMINI_MODEL, GEMINI_URL, GeminiRedraw } from '../../parts/src/redraw/gemini.js';
+import { RECORDED_DIR, StubRedraw } from '../../parts/src/redraw/redraw.js';
 
 const KEY = 'test-key-AIza-0123456789';
 const REF = path.join(RECORDED_DIR, 'body.png');

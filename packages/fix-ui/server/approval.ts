@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listPartIds, readFolder } from './folder.js';
 import { layoutPath } from './layout.js';
-import { plainText, whatYouWillSee } from './rules-text.js';
+import { plainText, whatYouWillSee } from '../../parts/src/redraw/rules-text.js';
 
 export const APPROVED_FILE = 'approved.json';
 

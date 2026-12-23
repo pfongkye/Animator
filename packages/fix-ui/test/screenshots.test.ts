@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { StubRedraw } from '../server/redraw.js';
+import { StubRedraw } from '../../parts/src/redraw/redraw.js';
 import { copyFixture, failingParts, partsDetect, SHEET1, SHEET2, tmpDir } from './helpers.js';
 import { dragPixels, expectScreenshot, open, selectPart, setColour, state, useBrowser, at } from './ui.js';
 

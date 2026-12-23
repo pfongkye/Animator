@@ -156,9 +156,9 @@ Test 10 (trim flag) once timed out. Cause: a flag change detects the sheet again
 
 The "AI-guided" checkbox in the header replaces the side panel with one card per failure of the selected part.
 
-- **Card.** The rule, the plain-words sentence, measured and limit, the proposal, a before and after picture, and the buttons Accept, Reject and Edit. All sentences come from one table, `server/rules-text.ts`. It also holds the "what you will see" sentence per rule code for the approval step (PR C2).
+- **Card.** The rule, the plain-words sentence, measured and limit, the proposal, a before and after picture, and the buttons Accept, Reject and Edit. All sentences come from one table, `packages/parts/src/redraw/rules-text.ts`. It also holds the "what you will see" sentence per rule code for the approval step (PR C2).
 - **Pixel fix.** A rule in the `parts fix` table (`mouth-corners` on `mouth_keyed`: `trim-mouth-flicks`, `interior-no-outline` on `mouth_interior`: `clean-mouth-interior`) gets that fix. The after picture is the real result of `fixPart`, computed in memory on the file as saved. It is shown at once and costs nothing. Edit shows the fix parameter `scale`, 1 to 4 (chosen), default 1.
-- **Redraw.** `outline-closed`, `mouth-green-flat` and `edge-touch` (and a rule with a redraw sentence on a part with no pixel fix) get a redraw prompt from `server/prompts.ts`: magenta background `#FF00FF`, wide margins, nothing on the border, bottom-right corner empty, no text, and part-specific lines. The call happens only when you press "Draw it". Edit shows the prompt as editable text. The text in the box is what `Redraw.redraw(partId, prompt, referencePath)` receives. The returned picture is cut from its background with the `parts detect` code, then checked with the `parts check` rules, and the card shows pass or fail.
+- **Redraw.** `outline-closed`, `mouth-green-flat` and `edge-touch` (and a rule with a redraw sentence on a part with no pixel fix) get a redraw prompt from `packages/parts/src/redraw/prompts.ts`: magenta background `#FF00FF`, wide margins, nothing on the border, bottom-right corner empty, no text, and part-specific lines. The call happens only when you press "Draw it". Edit shows the prompt as editable text. The text in the box is what `Redraw.redraw(partId, prompt, referencePath)` receives. The returned picture is cut from its background with the `parts detect` code, then checked with the `parts check` rules, and the card shows pass or fail.
 - **No proposal.** `iris-centred` has none. The card says to use the edit tools.
 - **Reference image.** `--reference` is not a flag. The server uses `reference.png` or `reference.jpg` in the parts folder, else the sheet of `--sheet`, else the part itself.
 - **Accept** writes the part through the save path of the editor: check, `<part>.orig.png` once, the PNG, `checks.json`, then the after-save pipeline. **Reject** sends nothing and changes no file. A preview writes no file either. Preview results are kept in the server for Accept, at most 20 (chosen), and each is used once.
@@ -167,7 +167,7 @@ The "AI-guided" checkbox in the header replaces the side panel with one card per
 
 ### GeminiRedraw
 
-`server/redraw-gemini.ts` calls the Gemini `generateContent` REST endpoint with the prompt and the reference image. The model name `gemini-2.5-flash-image` is chosen. **It is untested against the real service.** The sandbox blocks the API, so the request and response shapes follow the public documentation only. Tests mock `fetch` and check the request, the missing-key error and that the key is in no error text.
+`packages/parts/src/redraw/gemini.ts` calls the Gemini `generateContent` REST endpoint with the prompt and the reference image. The model name `gemini-2.5-flash-image` is chosen. **It is untested against the real service.** The sandbox blocks the API, so the request and response shapes follow the public documentation only. Tests mock `fetch` and check the request, the missing-key error and that the key is in no error text.
 
 The key is read from `GEMINI_API_KEY` at the moment of each call. It goes in the `x-goog-api-key` header only. It is not logged, not stored and not in error text. Without the key the call fails with "GEMINI_API_KEY is not set".
 
@@ -175,13 +175,13 @@ Cost, from [docs/decisions.md](../../docs/decisions.md): about US$0.04 per image
 
 ### StubRedraw
 
-Returns `test/recorded/<part>.png` (`body.png`, `mouth_keyed.png`, copies of `assets/image_d18bf56b.png` and `assets/image_44c08d26.png`) and keeps every call it received in `calls`. A part with no recording fails with "offline mode has no recorded drawing for <part>".
+Returns `packages/parts/test/recorded/<part>.png` (`body.png`, `mouth_keyed.png`, copies of `assets/image_d18bf56b.png` and `assets/image_44c08d26.png`) and keeps every call it received in `calls`. A part with no recording fails with "offline mode has no recorded drawing for <part>".
 
 ## Approval and known problems
 
 The approval bar sits under the side panel, also in AI-guided mode.
 
-1. With failures, the **Known problems** panel lists each failure: part, rule, measured, limit, the plain sentence, the "What you will see" sentence (both from `server/rules-text.ts`) and a reason box.
+1. With failures, the **Known problems** panel lists each failure: part, rule, measured, limit, the plain sentence, the "What you will see" sentence (both from `packages/parts/src/redraw/rules-text.ts`) and a reason box.
 2. **Approve** stays disabled until every failure has a reason that is not blank after trim. A failure that is fixed leaves the list. The button reads "Approve", "Approve with 1 known problem" or "Approve with N known problems".
 3. With N > 0 the button opens a confirmation with N rows and the buttons "Approve with N known problems" and "Go back". Go back writes nothing. With N = 0 the button writes at once.
 4. The server writes `approved.json` in the parts folder (name chosen) through a temp file and a rename. After that, the parts list rows and the composed preview panel show a "known problem" marker for each waived part. The tooltip is the reason. A part with 2 waivers shows one "rule: reason" line each. The markers are read from `approved.json`, so a reload keeps them.

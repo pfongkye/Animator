@@ -9,8 +9,8 @@ import { ikiInstalled } from './iki.js';
 import { LayoutError, layoutPath, readLayout, writeLayout } from './layout.js';
 import { createPipeline } from './pipeline.js';
 import { finish, previewFix, previewRedraw, proposalsFor, ProposalError, type StoredPreview } from './proposals.js';
-import { GeminiRedraw } from './redraw-gemini.js';
-import { StubRedraw, type Redraw } from './redraw.js';
+import { GeminiRedraw } from '../../parts/src/redraw/gemini.js';
+import { StubRedraw, type Redraw } from '../../parts/src/redraw/redraw.js';
 import { applyEdits, boxesOf, continueSheet, EditError, openSheet, type Edit, type Flags, type SheetSession } from './sheet.js';
 
 export const PORT = 5174;

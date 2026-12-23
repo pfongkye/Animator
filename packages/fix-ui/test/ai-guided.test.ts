@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { detectPartsWithCrops } from '../../parts/src/detect.js';
 import { loadPng } from '../../parts/src/check-dir.js';
 import { measureRule } from '../../parts/src/checks.js';
-import { RECORDED_DIR, StubRedraw } from '../server/redraw.js';
-import { plainText } from '../server/rules-text.js';
+import { RECORDED_DIR, StubRedraw } from '../../parts/src/redraw/redraw.js';
+import { plainText } from '../../parts/src/redraw/rules-text.js';
 import { partsDetect, readAll, SHEET1, start, tmpDir } from './helpers.js';
 import { open, useBrowser } from './ui.js';
 
