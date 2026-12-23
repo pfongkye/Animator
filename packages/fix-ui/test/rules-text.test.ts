@@ -1,8 +1,8 @@
 // The one plain-words table (server/rules-text.ts) and the redraw prompts (server/prompts.ts).
 import { describe, expect, it } from 'vitest';
 import { RULE_CODES } from '../../parts/src/rules.js';
-import { buildPrompt, COMMON_RULES, PART_TEXT } from '../server/prompts.js';
-import { RULE_TEXT, plainText, whatYouWillSee } from '../server/rules-text.js';
+import { buildPrompt, COMMON_RULES, PART_TEXT } from '../../parts/src/redraw/prompts.js';
+import { RULE_TEXT, plainText, whatYouWillSee } from '../../parts/src/redraw/rules-text.js';
 
 /** Codes of the composed rules (packages/parts/src/composed.ts). */
 const COMPOSED_CODES = ['lip-ticks', 'chin-v'];

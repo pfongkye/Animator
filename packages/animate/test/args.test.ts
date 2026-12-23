@@ -19,7 +19,14 @@ describe('parseArgs', () => {
     expect(o).toMatchObject({ parts: 'work/fox-out/', out: 'fox-out.mp4', report: 'fox-out.report.md' });
     expect(o.sheet).toBeUndefined();
   });
+  it('reads --redraw and --offline, both off by default', () => {
+    expect(parseArgs(['a.png'])).toMatchObject({ redraw: false, offline: false });
+    expect(parseArgs(['a.png', '--redraw', '--offline'])).toMatchObject({ redraw: true, offline: true });
+  });
   it.each([
+    [['--parts', 'dir', '--redraw'], '--redraw needs a sheet'],
+    [['a.png', '--offline'], '--offline goes with --redraw'],
+    [['a.png', '--redraw', '--redraw'], 'given twice'],
     [['a.png', '--parts', 'dir'], 'a sheet or --parts, not both'],
     [['--parts', 'dir', '--mouth-sheet', 'm.png'], '--mouth-sheet needs a sheet'],
     [[], 'exactly one sheet'],

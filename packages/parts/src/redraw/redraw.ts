@@ -8,7 +8,7 @@ export interface Redraw {
 }
 
 /** Folder of the recorded drawings that StubRedraw returns. */
-export const RECORDED_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'test', 'recorded');
+export const RECORDED_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'test', 'recorded');
 
 export interface RedrawCall { partId: string; prompt: string; referencePath: string }
 

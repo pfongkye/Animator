@@ -8,9 +8,9 @@ import { loadPng } from '../../parts/src/check-dir.js';
 import { checkPart, measureRule, type CheckablePart, type PartCheck, type PartImage } from '../../parts/src/checks.js';
 import { FIX_TABLE, fixPart, type FixName } from '../../parts/src/fix.js';
 import type { RuleCode } from '../../parts/src/rules.js';
-import { buildPrompt } from './prompts.js';
-import type { Redraw } from './redraw.js';
-import { RULE_TEXT, plainText, whatYouWillSee } from './rules-text.js';
+import { buildPrompt } from '../../parts/src/redraw/prompts.js';
+import type { Redraw } from '../../parts/src/redraw/redraw.js';
+import { RULE_TEXT, plainText, whatYouWillSee } from '../../parts/src/redraw/rules-text.js';
 import type { PartInfo } from './folder.js';
 
 /** Range of the editable `scale` of a pixel fix. Chosen: 1 to 4. 1 is the default of `parts fix`. */

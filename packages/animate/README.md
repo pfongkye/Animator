@@ -22,6 +22,8 @@ Writes `fox.mp4` and `fox.report.md` and `fox.report.json` (same name as `--out`
 | `--landmarks <file>` | Landmarks for placement. | `lab/chars/fox/landmarks.json` |
 | `--mouth-sheet <image>` | Take `mouth_keyed` from this image (for example `assets/image_44c08d26.png`) and keep the rest from the sheet. | none |
 | `--parts <folder>` | Use a parts folder approved in the fix UI instead of a sheet. Steps 1 to 3 are replaced by one step that copies the approved PNGs and checks them. Every PNG must match its sha256 in `approved.json`, and no other PNG may be there, so the video shows what was approved. The waivers come from that `approved.json`. Not with a sheet or `--mouth-sheet`. | none |
+| `--redraw` | After step 3, redraw the parts that still fail with `parts redraw` (specs/M1-redraw.md), the sheet as reference. **Spends Gemini calls** (at most 6 per run, 2 per part) and needs `GEMINI_API_KEY`. Not with `--parts`. | off |
+| `--offline` | With `--redraw`: use the recorded drawings in `packages/parts/test/recorded/`, no network call. | off |
 | `--approved <approved.json>` | Output of the fix UI. Problems that match a `waived` entry (part and rule) are listed as waived. They are still in the report. | none |
 
 Exit codes: 0 video written (problems are in the report), 1 unexpected error, 2 usage error, 3 stopped before a video (report written).
