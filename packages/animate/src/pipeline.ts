@@ -10,6 +10,9 @@ import { MAX_CLIP_SECONDS, clipSeconds, invalidLine, parseDuration, rigLayers } 
 import { applyWaivers, checkProblems, noteRole, parseApproved, parseLayerNotes, renderMarkdown, type Problem, type Report, type StepRecord } from './report.js';
 import { run } from './run.js';
 import { REQUIRED_LABELS, readApprovedPartsDir, type ApprovedParts } from './parts-dir.js';
+import { redrawDir } from '../../parts/src/redraw/dir.js';
+import { GeminiRedraw } from '../../parts/src/redraw/gemini.js';
+import { StubRedraw } from '../../parts/src/redraw/redraw.js';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 export const REPO_ROOT = path.resolve(HERE, '../../..');
@@ -47,6 +50,7 @@ export async function animate(opts: Options, log: Log = (l) => console.log(l)): 
   else if (opts.approved) {
     try { waivers = parseApproved(JSON.parse(fs.readFileSync(opts.approved, 'utf8'))); } catch (e) { throw new UsageError(`cannot read ${opts.approved}: ${(e as Error).message}`); }
   }
+  if (opts.redraw && !opts.offline && !process.env.GEMINI_API_KEY) throw new UsageError('--redraw needs GEMINI_API_KEY, or --offline for the recorded drawings');
   const missing = prerequisites(lab);
   if (missing.length) throw new UsageError(`missing in ${lab}: ${missing.join(', ')}. Run lab/setup.sh --pipeline`);
 
@@ -136,6 +140,19 @@ export async function animate(opts: Options, log: Log = (l) => console.log(l)): 
         problems.push(...checkProblems(checks));
         return { note: `${fixes.length} fixes applied, ${checks.filter((c) => !c.passed).length} parts still fail` };
       });
+
+      if (opts.redraw) {
+        await step('redraw parts', async () => {
+          const r = await redrawDir(dirs.parts, { redraw: opts.offline ? new StubRedraw() : new GeminiRedraw(), reference: sheet });
+          // The part problems listed before the redraw are replaced by the checks of the redrawn parts.
+          const fresh = checkProblems(JSON.parse(fs.readFileSync(path.join(dirs.parts, 'checks.json'), 'utf8')));
+          for (let i = problems.length - 1; i >= 0; i--) if (problems[i].source === 'part-check') problems.splice(i, 1);
+          problems.push(...fresh);
+          for (const id of r.notTried) problems.push({ source: 'part-check', part: id, message: `${id} not redrawn: the run reached its call limit` });
+          const kept = r.entries.filter((e) => e.result === 'kept').map((e) => e.id);
+          return { note: `${r.calls} call${r.calls === 1 ? '' : 's'} to ${opts.offline ? 'StubRedraw' : 'GeminiRedraw'}, kept ${kept.join(', ') || 'none'}` };
+        });
+      }
     }
 
     const layoutFile = path.join(work, 'layout.json');

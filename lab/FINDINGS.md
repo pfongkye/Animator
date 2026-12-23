@@ -448,3 +448,9 @@ Inputs: `assets/image_2d6cf6ec.jpg` cut, fixed and approved in the fix UI; `mout
 - Fix: `lab/lib/patch-iki.mjs` (run by `setup.sh`). A partly transparent pixel continues the band. After it: `lip-ticks` 0 % on the approved parts and on sheet 1 through `packages/animate`. The patch is pinned to 0.41.0 and refuses another version.
 - Still reported after the patch: `mouth_inner: 14% of the opening is transparent` and `lip_lower: green left`, and the beige crescent floats under the closed mouth.
 - Crescent: it is the sheet's lower lip, drawn about 10 px under the outline. Removing it makes Iki refuse the mouth ("no lip_lower after the split"). `parts fix-lower-lip` (`packages/parts/src/lip-fix.ts`, run by `packages/animate`) fills the gap column by column and paints gap and piece the muzzle colour of `face.png` (253, 245, 226 on sheet 1). After it: no crescent in the 0.2, 0.9 and 1.6 s crops, and both warnings above are gone. Sheet 2 has no floating piece: 0 px changed.
+
+## Round 10: first live redraw (specs/M1-redraw.md)
+
+- One live `GeminiRedraw` call (`gemini-2.5-flash-image`) through `animate --redraw` on sheet 1, made by mistake during a missing-key test (about US$0.04). The body came back 371x451, passed every part rule, and was kept on the first attempt. The request and response shapes in `packages/parts/src/redraw/gemini.ts` work against the live API.
+- Offline (`--redraw --offline`), the recorded body (`packages/parts/test/recorded/body.png`, 472x776) has a tall neck stub. The body cut keeps only its top 146 rows, so the video shows a flat-topped block under the head. The live body has a short neck and does not show it. Open: the body cut does not skip a long neck stub.
+- Criterion 11 (both sheets, live) is not done: one call on sheet 1 only.

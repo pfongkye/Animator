@@ -24,12 +24,17 @@ export interface Options {
   mouthSheet?: string;
   approved?: string;
   lab?: string;
+  /** Redraw the parts that still fail after the pixel fixes (specs/M1-redraw.md). Spends image API calls. */
+  redraw: boolean;
+  /** With redraw: use the recorded drawings, no network call. */
+  offline: boolean;
 }
 
 export class UsageError extends Error {}
 
 export const USAGE = `usage: animate (<sheet.png|jpg> | --parts <approved parts folder>) [--line <text> | --line-file <file>] [--out <video.mp4>] [--report <report.md>]
                [--voice <name>] [--landmarks <landmarks.json>] [--mouth-sheet <image>] [--approved <approved.json>] [--lab <dir>]
+               [--redraw [--offline]]
 exit codes: 0 video written (known problems are in the report), 1 unexpected error, 2 usage error, 3 stopped before a video (report written)`;
 
 const VALUE_FLAGS = ['--parts', '--line', '--line-file', '--out', '--report', '--voice', '--landmarks', '--mouth-sheet', '--approved', '--lab'] as const;
@@ -37,10 +42,14 @@ const VALUE_FLAGS = ['--parts', '--line', '--line-file', '--out', '--report', '-
 /** Parses argv (without node and script). Throws UsageError. Does not touch the file system. */
 export function parseArgs(argv: string[]): Options {
   const values = new Map<string, string>();
+  const switches = new Set<string>();
   const positional: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a.startsWith('--')) {
+    if (a === '--redraw' || a === '--offline') {
+      if (switches.has(a)) throw new UsageError(`${a} given twice`);
+      switches.add(a);
+    } else if (a.startsWith('--')) {
       const eq = a.indexOf('=');
       const name = eq === -1 ? a : a.slice(0, eq);
       if (!(VALUE_FLAGS as readonly string[]).includes(name)) throw new UsageError(`unknown option ${name}`);
@@ -56,6 +65,8 @@ export function parseArgs(argv: string[]): Options {
   if (parts !== undefined && positional.length) throw new UsageError('give a sheet or --parts, not both');
   if (parts === undefined && positional.length !== 1) throw new UsageError('give exactly one sheet, or --parts <folder>');
   if (parts !== undefined && values.has('--mouth-sheet')) throw new UsageError('--mouth-sheet needs a sheet: with --parts, fix the mouth in the fix UI');
+  if (parts !== undefined && switches.has('--redraw')) throw new UsageError('--redraw needs a sheet: an approved parts folder is not changed');
+  if (switches.has('--offline') && !switches.has('--redraw')) throw new UsageError('--offline goes with --redraw');
   if (values.has('--line') && values.has('--line-file')) throw new UsageError('give --line or --line-file, not both');
   const sheet = positional[0] as string | undefined;
   const stem = parts !== undefined ? path.basename(path.resolve(parts)) : path.basename(sheet!, path.extname(sheet!));
@@ -66,6 +77,8 @@ export function parseArgs(argv: string[]): Options {
   return {
     sheet,
     parts,
+    redraw: switches.has('--redraw'),
+    offline: switches.has('--offline'),
     line: values.get('--line'),
     lineFile: values.get('--line-file'),
     out,
