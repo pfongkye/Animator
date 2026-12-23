@@ -2,18 +2,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import {
-  detectPartsWithCrops, writeResult, fixDir, placeDir, fixChinDir, fixTeethDir, fixTuftDir, checkComposedDir, checkChinVDir,
+  detectPartsWithCrops, writeResult, fixDir, checkDir, placeDir, computeLayout, readPartSizes, neckTop, CANVAS, type Landmarks, fixChinDir, fixTeethDir, fixLowerLipDir, fixTuftDir, checkComposedDir, checkChinVDir,
 } from '../../parts/src/index.js';
 import { UsageError, cleanLine, workName, type Options } from './args.js';
 import { cutBodyFile } from './body.js';
 import { MAX_CLIP_SECONDS, clipSeconds, invalidLine, parseDuration, rigLayers } from './helpers.js';
 import { applyWaivers, checkProblems, noteRole, parseApproved, parseLayerNotes, renderMarkdown, type Problem, type Report, type StepRecord } from './report.js';
 import { run } from './run.js';
+import { REQUIRED_LABELS, readApprovedPartsDir, type ApprovedParts } from './parts-dir.js';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 export const REPO_ROOT = path.resolve(HERE, '../../..');
-/** Parts without which a character cannot be placed and rigged. */
-export const REQUIRED_LABELS = ['face', 'eyewhite', 'iris', 'brow', 'nose', 'mouth_keyed', 'mouth_interior', 'body'] as const;
+export { REQUIRED_LABELS };
 /** Layout of an empty hair_front when the sheet has none. Same numbers as the fox (lab/chars/fox-parts-v3/layout.json). Chosen. */
 const HAIR_FRONT_PLACEHOLDER = { src: 'hair_front.png', cx: 550, cy: 329, w: 127 };
 
@@ -26,8 +26,12 @@ type Log = (line: string) => void;
 export async function animate(opts: Options, log: Log = (l) => console.log(l)): Promise<number> {
   // ---- Inputs. A bad input is a usage error: no work folder and no report.
   const lab = path.resolve(opts.lab ?? path.join(REPO_ROOT, 'lab'));
-  const sheet = path.resolve(opts.sheet);
-  if (!/\.(png|jpe?g|webp)$/i.test(sheet) || !fs.existsSync(sheet)) throw new UsageError(`sheet not found or not a png, jpg or webp: ${opts.sheet}`);
+  const source = opts.parts ?? opts.sheet;
+  if (source === undefined) throw new UsageError('give a sheet or --parts');
+  const sheet = path.resolve(source);
+  let approvedParts: ApprovedParts | undefined;
+  if (opts.parts !== undefined) approvedParts = readApprovedPartsDir(sheet, opts.approved && path.resolve(opts.approved));
+  else if (!/\.(png|jpe?g|webp)$/i.test(sheet) || !fs.existsSync(sheet)) throw new UsageError(`sheet not found or not a png, jpg or webp: ${source}`);
   if (opts.mouthSheet && !fs.existsSync(opts.mouthSheet)) throw new UsageError(`mouth sheet not found: ${opts.mouthSheet}`);
   let lineRaw = opts.line;
   if (opts.lineFile !== undefined) {
@@ -39,21 +43,22 @@ export async function animate(opts: Options, log: Log = (l) => console.log(l)): 
   const landmarks = path.resolve(opts.landmarks ?? defaultLandmarks);
   if (!fs.existsSync(landmarks)) throw new UsageError(`landmarks file not found: ${landmarks}`);
   let waivers: ReturnType<typeof parseApproved> = [];
-  if (opts.approved) {
+  if (approvedParts) waivers = approvedParts.waivers;
+  else if (opts.approved) {
     try { waivers = parseApproved(JSON.parse(fs.readFileSync(opts.approved, 'utf8'))); } catch (e) { throw new UsageError(`cannot read ${opts.approved}: ${(e as Error).message}`); }
   }
   const missing = prerequisites(lab);
   if (missing.length) throw new UsageError(`missing in ${lab}: ${missing.join(', ')}. Run lab/setup.sh --pipeline`);
 
   const outFile = path.resolve(opts.out);
-  const work = path.join(lab, '.animate', workName(opts.sheet));
+  const work = path.join(lab, '.animate', workName(source));
   const rel = (p: string) => path.relative(lab, p);
   fs.rmSync(work, { recursive: true, force: true });
   const dirs = { parts: path.join(work, 'parts'), layers: path.join(work, 'layers'), site: path.join(work, 'site'), mouth: path.join(work, 'mouth-sheet') };
   for (const d of [dirs.layers, dirs.site]) fs.mkdirSync(d, { recursive: true });
 
   const report: Report = {
-    status: 'stopped', sheet: opts.sheet, line, lineIsDefault, voice: opts.voice,
+    status: 'stopped', sheet: source, line, lineIsDefault, voice: opts.voice,
     landmarks: opts.landmarks ?? 'lab/chars/fox/landmarks.json', landmarksIsDefault: !opts.landmarks,
     mouthSheet: opts.mouthSheet, approved: opts.approved, steps: [], problems: [],
   };
@@ -86,41 +91,64 @@ export async function animate(opts: Options, log: Log = (l) => console.log(l)): 
   let emptyHairFront = false;
   let notesOfCompose = '';
   try {
-    await step('detect parts', async () => {
+    if (approvedParts) {
+      const ap = approvedParts;
+      await step('read approved parts', async () => {
+        fs.mkdirSync(dirs.parts, { recursive: true });
+        for (const f of ap.files) fs.copyFileSync(path.join(sheet, f), path.join(dirs.parts, f));
+        // checkDir needs parts.json. The fix UI's own one keeps labels; without it the file name is the label.
+        const own = path.join(sheet, 'parts.json');
+        const ids = ap.files.map((f) => f.replace(/\.png$/, ''));
+        const listed = fs.existsSync(own) ? (JSON.parse(fs.readFileSync(own, 'utf8')) as { id: string }[]).filter((p) => ids.includes(p.id)) : [];
+        const entries = listed.length === ids.length ? listed : ids.map((id) => ({ id, label: id, confidence: 1, bbox: { x: 0, y: 0, width: 0, height: 0 } }));
+        fs.writeFileSync(path.join(dirs.parts, 'parts.json'), JSON.stringify(entries, null, 2) + '\n');
+        problems.push(...checkProblems(await checkDir(dirs.parts)));
+        if (ap.layoutEdited) problems.push({ source: 'placement', part: 'layout', message: 'layout.json from the fix UI is not used yet: parts are placed from the landmarks' });
+        return { note: `${ap.files.length} parts, approved ${ap.approvedAt}` };
+      });
+    } else {
+      await step('detect parts', async () => {
+        const meta = await sharp(sheet).metadata();
+        const result = await detectPartsWithCrops(sheet, { trimMouthFlicks: true, cleanMouthInterior: true });
+        await writeResult(dirs.parts, result);
+        const found = new Set(result.parts.map((p) => p.label));
+        const absent = REQUIRED_LABELS.filter((l) => !found.has(l));
+        if (absent.length) throw new Stop('detect parts', `the sheet has no ${absent.join(', ')} (found: ${[...found].join(', ') || 'nothing'}, ${meta.width}x${meta.height} px)`);
+        return { note: `${result.parts.length} parts, sheet ${meta.width}x${meta.height}` };
+      });
       const meta = await sharp(sheet).metadata();
-      const result = await detectPartsWithCrops(sheet, { trimMouthFlicks: true, cleanMouthInterior: true });
-      await writeResult(dirs.parts, result);
-      const found = new Set(result.parts.map((p) => p.label));
-      const absent = REQUIRED_LABELS.filter((l) => !found.has(l));
-      if (absent.length) throw new Stop('detect parts', `the sheet has no ${absent.join(', ')} (found: ${[...found].join(', ') || 'nothing'}, ${meta.width}x${meta.height} px)`);
-      return { note: `${result.parts.length} parts, sheet ${meta.width}x${meta.height}` };
-    });
-    const meta = await sharp(sheet).metadata();
-    const scale = Math.sqrt((meta.width ?? 1024) * (meta.height ?? 1024)) / 1024;
+      const scale = Math.sqrt((meta.width ?? 1024) * (meta.height ?? 1024)) / 1024;
 
-    if (opts.mouthSheet) {
-      await step('take mouth from mouth sheet', async () => {
-        const r = await detectPartsWithCrops(path.resolve(opts.mouthSheet!), { trimMouthFlicks: true, cleanMouthInterior: true });
-        await writeResult(dirs.mouth, r);
-        if (!r.parts.some((p) => p.label === 'mouth_keyed')) throw new Stop('take mouth from mouth sheet', 'the mouth sheet has no mouth_keyed part');
-        const m = await sharp(path.resolve(opts.mouthSheet!)).metadata();
-        await fixDir(dirs.mouth, undefined, Math.sqrt((m.width ?? 1024) * (m.height ?? 1024)) / 1024);
-        fs.copyFileSync(path.join(dirs.mouth, 'mouth_keyed.png'), path.join(dirs.parts, 'mouth_keyed.png'));
-        return { note: opts.mouthSheet };
+      if (opts.mouthSheet) {
+        await step('take mouth from mouth sheet', async () => {
+          const r = await detectPartsWithCrops(path.resolve(opts.mouthSheet!), { trimMouthFlicks: true, cleanMouthInterior: true });
+          await writeResult(dirs.mouth, r);
+          if (!r.parts.some((p) => p.label === 'mouth_keyed')) throw new Stop('take mouth from mouth sheet', 'the mouth sheet has no mouth_keyed part');
+          const m = await sharp(path.resolve(opts.mouthSheet!)).metadata();
+          await fixDir(dirs.mouth, undefined, Math.sqrt((m.width ?? 1024) * (m.height ?? 1024)) / 1024);
+          fs.copyFileSync(path.join(dirs.mouth, 'mouth_keyed.png'), path.join(dirs.parts, 'mouth_keyed.png'));
+          return { note: opts.mouthSheet };
+        });
+      }
+
+      await step('check and fix parts', async () => {
+        const { checks, fixes } = await fixDir(dirs.parts, undefined, scale);
+        problems.push(...checkProblems(checks));
+        return { note: `${fixes.length} fixes applied, ${checks.filter((c) => !c.passed).length} parts still fail` };
       });
     }
 
-    await step('check and fix parts', async () => {
-      const { checks, fixes } = await fixDir(dirs.parts, undefined, scale);
-      problems.push(...checkProblems(checks));
-      return { note: `${fixes.length} fixes applied, ${checks.filter((c) => !c.passed).length} parts still fail` };
-    });
-
     const layoutFile = path.join(work, 'layout.json');
     await step('limit body height', async () => {
-      const cut = await cutBodyFile(path.join(dirs.parts, 'body.png'));
+      // The body width and the neck line depend on the face, so place once to read them.
+      const sizes = await readPartSizes(dirs.parts);
+      const lm = JSON.parse(fs.readFileSync(landmarks, 'utf8')) as Landmarks;
+      const { layout } = computeLayout(sizes, lm, { hairBack: true });
+      const top = neckTop(layout, sizes, lm);
+      if (!layout.body || top === undefined) return { note: 'body kept, no body placement' };
+      const cut = await cutBodyFile(path.join(dirs.parts, 'body.png'), layout.body.w, CANVAS.height - top);
       if (!cut) return { note: 'body kept' };
-      problems.push({ source: 'placement', part: 'body', message: `body cut from ${cut.from.join('x')} to ${cut.to.join('x')} px: it was taller than the rig accepts` });
+      problems.push({ source: 'placement', part: 'body', message: `body cut from ${cut.from.join('x')} to ${cut.to.join('x')} px: it spans the neck line (y ${Math.round(top)}) to the canvas bottom` });
       return { note: `${cut.from.join('x')} to ${cut.to.join('x')}` };
     });
     await step('place parts', async () => {
@@ -146,6 +174,7 @@ export async function animate(opts: Options, log: Log = (l) => console.log(l)): 
       };
       await attempt('chin', () => fixChinDir(dirs.parts, layoutFile));
       await attempt('teeth', () => fixTeethDir(dirs.parts));
+      await attempt('lower lip', () => fixLowerLipDir(dirs.parts));
       if (emptyHairFront) notes.push('tuft skipped, no hair_front');
       else await attempt('tuft', () => fixTuftDir(dirs.parts, layoutFile));
       return { note: notes.join(', ') };

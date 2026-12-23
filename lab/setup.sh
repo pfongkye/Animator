@@ -65,6 +65,8 @@ if [ -f node_modules/.package-lock.json ] && [ node_modules/.package-lock.json -
 else
   say "npm ci"; npm ci --no-audit --no-fund
 fi
+# Iki's lower-lip band patch (see lib/patch-iki.mjs). Runs every time: npm ci undoes it.
+node lib/patch-iki.mjs
 
 # 2. Python venv and packages (versions in requirements.txt)
 [ -x .venv/bin/python ] || { say "create .venv"; "$PY" -m venv .venv; }

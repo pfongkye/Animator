@@ -96,6 +96,10 @@ Proportions for the bust rig are the waist-up values above. The full-body propor
 
 "The body bottom reaches the canvas bottom" holds when the body part ends at the waist, at y 760 of the reference, 679 px below the ear tips. For a body that ends at the waist, the bottom edge is cropped by the canvas. For a body that includes legs (full body, M4), the part is taller than the space under the head and its bottom is its own feet. In that case `parts place` does not move the bottom to the canvas bottom. It places the body top at `neckTopY` and leaves the bottom where the part's height puts it. A flat edge above the canvas bottom is a failure only for the waist-up body.
 
+## Neck line (added after M1)
+
+The face part includes the ears, so at the skull width it can end below the skull bottom (fox sheet 1: chin at y 860, skull bottom 785). A body top at `neckTopY` then sits behind the face and no neck shows. `neckTop` puts the neck line `NECK_OVERLAP` (30 px, chosen: skull bottom 785 minus `neckTopY` 755 in the reference) above the placed chin, and never above `neckTopY`. `packages/animate` cuts a taller waist-up body so it spans the neck line to the canvas bottom. Criterion 4 still holds for `parts place` itself. The animate output can have its body top below `neckTopY`, by design.
+
 ## Open question
 
 None. The head-to-body ratio is closed (chosen 0.7).

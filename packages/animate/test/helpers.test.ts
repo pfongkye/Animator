@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { BODY_CUT_RATIO, bodyCutHeight, cutBodyFile } from '../src/body.js';
+import { bodyCutHeight, cutBodyFile } from '../src/body.js';
 import { clipSeconds, invalidLine, parseDuration, rigLayers } from '../src/helpers.js';
 import { prerequisites } from '../src/pipeline.js';
 
@@ -37,17 +37,19 @@ describe('ffmpeg and Iki text', () => {
 });
 
 describe('body cut', () => {
-  it('keeps a wide body and cuts a tall one to the chosen ratio', () => {
-    expect(bodyCutHeight(611, 322)).toBeUndefined();
-    expect(bodyCutHeight(332, 294)).toBe(Math.round(332 * BODY_CUT_RATIO));
+  it('keeps the rows that span the neck line to the canvas bottom at the placed width', () => {
+    // 380 px wide drawn at 909: the 270 px from neck top to canvas bottom are 270 * 380 / 909 = 112.9 source rows.
+    expect(bodyCutHeight(380, 502, 909, 270)).toBe(113);
+    expect(bodyCutHeight(380, 100, 909, 270)).toBeUndefined();
   });
-  it('cuts the bottom of the file and leaves a wide file unchanged', async () => {
+  it('cuts the bottom of the file and leaves a short enough file unchanged', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'body-'));
     const tall = path.join(dir, 'tall.png');
     await sharp({ create: { width: 100, height: 100, channels: 4, background: '#f00' } }).png().toFile(tall);
-    expect(await cutBodyFile(tall)).toEqual({ from: [100, 100], to: [100, 53] });
-    expect((await sharp(tall).metadata()).height).toBe(53);
-    expect(await cutBodyFile(tall)).toBeUndefined();
+    expect(await cutBodyFile(tall, 200, 80)).toEqual({ from: [100, 100], to: [100, 40] });
+    expect((await sharp(tall).metadata()).height).toBe(40);
+    expect(await cutBodyFile(tall, 200, 80)).toBeUndefined();
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 });
 
