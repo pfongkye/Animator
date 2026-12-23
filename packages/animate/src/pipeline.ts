@@ -5,7 +5,7 @@ import {
   detectPartsWithCrops, writeResult, fixDir, checkDir, placeDir, computeLayout, readPartSizes, neckTop, CANVAS, type Landmarks, fixChinDir, fixTeethDir, fixLowerLipDir, fixTuftDir, checkComposedDir, checkChinVDir,
 } from '../../parts/src/index.js';
 import { UsageError, cleanLine, workName, type Options } from './args.js';
-import { cutBodyFile } from './body.js';
+import { NECK_STUB_MAX, cutBodyFile, trimNeckStubFile } from './body.js';
 import { MAX_CLIP_SECONDS, clipSeconds, invalidLine, parseDuration, rigLayers } from './helpers.js';
 import { applyWaivers, checkProblems, noteRole, parseApproved, parseLayerNotes, renderMarkdown, type Problem, type Report, type StepRecord } from './report.js';
 import { run } from './run.js';
@@ -158,15 +158,26 @@ export async function animate(opts: Options, log: Log = (l) => console.log(l)): 
     const layoutFile = path.join(work, 'layout.json');
     await step('limit body height', async () => {
       // The body width and the neck line depend on the face, so place once to read them.
-      const sizes = await readPartSizes(dirs.parts);
+      const bodyFile = path.join(dirs.parts, 'body.png');
       const lm = JSON.parse(fs.readFileSync(landmarks, 'utf8')) as Landmarks;
-      const { layout } = computeLayout(sizes, lm, { hairBack: true });
+      const place = async () => { const sizes = await readPartSizes(dirs.parts); return { sizes, layout: computeLayout(sizes, lm, { hairBack: true }).layout }; };
+      let { sizes, layout } = await place();
+      if (!layout.body) return { note: 'body kept, no body placement' };
+      const notes: string[] = [];
+      const stub = await trimNeckStubFile(bodyFile, layout.body.w);
+      if (stub) {
+        problems.push({ source: 'placement', part: 'body', message: `body neck stub cut from the top, ${stub.from.join('x')} to ${stub.to.join('x')} px: it was longer than ${NECK_STUB_MAX} px` });
+        notes.push(`neck stub ${stub.from.join('x')} to ${stub.to.join('x')}`);
+        ({ sizes, layout } = await place());
+      }
       const top = neckTop(layout, sizes, lm);
-      if (!layout.body || top === undefined) return { note: 'body kept, no body placement' };
-      const cut = await cutBodyFile(path.join(dirs.parts, 'body.png'), layout.body.w, CANVAS.height - top);
-      if (!cut) return { note: 'body kept' };
-      problems.push({ source: 'placement', part: 'body', message: `body cut from ${cut.from.join('x')} to ${cut.to.join('x')} px: it spans the neck line (y ${Math.round(top)}) to the canvas bottom` });
-      return { note: `${cut.from.join('x')} to ${cut.to.join('x')}` };
+      if (top === undefined) return { note: notes.join(', ') || 'body kept, no neck line' };
+      const cut = await cutBodyFile(bodyFile, layout.body!.w, CANVAS.height - top);
+      if (cut) {
+        problems.push({ source: 'placement', part: 'body', message: `body cut from ${cut.from.join('x')} to ${cut.to.join('x')} px: it spans the neck line (y ${Math.round(top)}) to the canvas bottom` });
+        notes.push(`${cut.from.join('x')} to ${cut.to.join('x')}`);
+      }
+      return { note: notes.join(', ') || 'body kept' };
     });
     await step('place parts', async () => {
       const { layout, warnings } = await placeDir(dirs.parts, landmarks, layoutFile, { hairBack: true });
