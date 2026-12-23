@@ -12,7 +12,7 @@ The redraw pieces exist in `packages/fix-ui/server`: the `Redraw` interface, `St
 
 - Move `Redraw`, `StubRedraw`, `GeminiRedraw`, `buildPrompt`, `PART_TEXT`, `COMMON_RULES` and the `redraw` sentences of `RULE_TEXT` to `packages/parts/src/redraw/`. `packages/fix-ui` imports them from there. Its behaviour and tests do not change.
 - A function `redrawDir(partsDir, options)` and a CLI `parts redraw <parts-dir> --reference <image> [--offline] [--max-calls <n>] [--attempts <n>]`.
-- Input: a parts folder after `parts fix` (PNGs, `parts.json`, `checks.json` with `needsRegeneration`) and a reference image: the sheet, or the source picture when there is one.
+- Input: a parts folder after `parts fix` (PNGs, `parts.json`, `checks.json` with `needsRegeneration`) and a reference image: the whole sheet (chosen by the repository owner).
 - For each part marked `needsRegeneration`, in `parts.json` order:
   1. Build the prompt with `buildPrompt(label, failed rule codes)`.
   2. Call `Redraw.redraw(id, prompt, reference)`.
@@ -42,5 +42,4 @@ The redraw pieces exist in `packages/fix-ui/server`: the `Redraw` interface, `St
 
 ## Open questions
 
-- Reference image: the whole sheet (default here) or the source picture? Only the sheet exists for the two fox sheets.
-- Are the default limits right: 2 attempts per part and 6 calls per run?
+None. The repository owner chose the whole sheet as the reference image, 2 attempts per part and 6 calls per run.
